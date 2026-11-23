@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Phần mềm quản lý nhà trường</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #0d47a1;
+      --bg: #f0f4f8;
+      --text: #1f1f1f;
+      --text2: #5f6368;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-tap-highlight-color:transparent; }
+    body { background:var(--bg); min-height:100vh; color:var(--text); overflow-x:hidden; }
+    body.busy { pointer-events:none; }
+    #appBusy {
+      position:fixed; inset:0; z-index:3000; display:none;
+      align-items:center; justify-content:center;
+      background:rgba(15,23,42,0.18);
+      backdrop-filter:blur(3px);
+      -webkit-backdrop-filter:blur(3px);
+    }
+    #appBusy.show { display:flex; }
+    #appBusy .busy-card {
+      background:rgba(255,255,255,0.96);
+      border-radius:18px;
+      padding:18px 22px;
+      min-width:120px;
+      box-shadow:0 10px 30px rgba(26,115,232,0.18), 0 2px 8px rgba(0,0,0,0.06);
+      display:flex; flex-direction:column; align-items:center; gap:10px;
+    }
+    #appBusy .spin {
+      width:32px; height:32px; border-radius:50%;
+      border:3px solid #e8f0fe;
+      border-top-color:var(--primary);
+      animation:spin 0.65s cubic-bezier(.4,.1,.3,1) infinite;
+    }
+    #appBusy .busy-text {
+      font-size:12px; font-weight:500; color:#5f6368; letter-spacing:0.02em;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .app-header {
+      background: linear-gradient(160deg,#1a73e8 0%,#0b5ed7 70%,#0a4db8 100%);
+      color:white; padding:14px 16px 18px; position:relative; overflow:hidden;
+    }
+    .app-header::before {
+      content:""; position:absolute; width:140px; height:140px;
+      background:rgba(255,255,255,0.07); border-radius:50%; top:-40px; right:-30px;
+    }
+    .header-top { display:flex; justify-content:space-between; align-items:center; position:relative; z-index:2; }
+    .school-info { font-size:15px; font-weight:600; line-height:1.3; cursor:pointer; text-align:left; background:none; border:none; color:white; }
+    .school-info small { display:block; font-size:12px; font-weight:400; opacity:0.9; margin-top:2px; }
+    .header-btn {
+      width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.18);
+      display:flex; align-items:center; justify-content:center; font-size:18px; position:relative; cursor:pointer; border:none; color:white;
+    }
+    .header-btn .dot {
+      position:absolute; top:5px; right:6px; width:9px; height:9px;
+      background:#ff3b30; border-radius:50%; border:1.5px solid #1a73e8; display:none;
+    }
+    .header-btn.has-noti .dot { display:block; }
+    .header-back {
+      display:none; align-items:center; gap:6px; font-size:15px; font-weight:500;
+      cursor:pointer; margin-bottom:6px; position:relative; z-index:2; background:none; border:none; color:white;
+    }
+    .header-back.show { display:flex; }
+    .page-title { font-size:20px; font-weight:700; position:relative; z-index:2; }
+
+    .info-card {
+      background:white; margin:-16px 16px 0; border-radius:14px; padding:12px 14px;
+      display:flex; align-items:center; gap:12px;
+      box-shadow:0 6px 18px rgba(26,115,232,0.14); position:relative; z-index:10;
+    }
+    .info-card.hide { display:none; }
+    .ic-avatar {
+      width:46px; height:46px; border-radius:50%; background:#e3f2fd;
+      display:flex; align-items:center; justify-content:center; font-size:22px;
+      flex-shrink:0; border:2px solid #bbdefb;
+    }
+    .ic-info h3 { font-size:15px; font-weight:600; }
+    .ic-info p { font-size:12px; color:var(--text2); margin-top:2px; }
+
+    .page { display:none; animation:fadeIn .2s ease; }
+    .page.active { display:block; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+
+    .home-body { padding:20px 16px 100px; }
+    .apps-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .app-item {
+      background:white; border-radius:16px; padding:16px 6px 12px; text-align:center;
+      box-shadow:0 2px 10px rgba(0,0,0,0.05); cursor:pointer; transition:transform .15s; border:none; width:100%;
+    }
+    .app-item:active { transform:scale(0.95); }
+    .app-icon {
+      width:52px; height:52px; border-radius:14px; margin:0 auto 8px;
+      display:flex; align-items:center; justify-content:center; font-size:22px; overflow:hidden;
+    }
+    .app-icon img { width:100%; height:100%; object-fit:cover; border-radius:14px; }
+    .app-name { font-size:12px; font-weight:500; color:#333; }
+
+    .selector-bar { padding:12px 16px 4px; }
+    .selector-bar.vertical { display:flex; flex-direction:column; gap:10px; }
+    .selector {
+      background:white; border-radius:12px; padding:11px 14px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.05); cursor:pointer; transition:transform .15s;
+      min-width:0; border:none; width:100%; text-align:left;
+    }
+    .selector:active { transform:scale(0.98); }
+    .selector-label { font-size:11px; color:var(--text2); margin-bottom:2px; }
+    .selector-value {
+      font-size:14px; font-weight:600; display:flex; justify-content:space-between; align-items:center;
+    }
+    .selector-value .arrow { font-size:11px; color:#aaa; }
+
+    .search-bar { margin:10px 16px 0; display:flex; gap:8px; }
+    .search-bar input {
+      flex:1; padding:11px 14px; border:1.5px solid #e0e0e0; border-radius:12px;
+      font-size:14px; outline:none; background:white; color:#000;
+    }
+    .search-bar input:focus { border-color:var(--primary); }
+    .search-bar input::placeholder { color:#999; }
+    .search-btn {
+      background:var(--primary); color:white; border:none; padding:11px 16px;
+      border-radius:12px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;
+    }
+
+    .modal-overlay {
+      position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:1000;
+      display:none; align-items:center; justify-content:center;
+      padding:16px;
+    }
+    .modal-overlay.show { display:flex; }
+    .modal-sheet {
+      background:white; width:100%; max-width:420px; max-height:min(62vh, 480px); overflow-y:auto;
+      border-radius:20px; padding-bottom:16px;
+      box-shadow:0 12px 40px rgba(0,0,0,0.18);
+      /* Nâng sheet lên để bàn phím ít che ô tìm / danh sách */
+      margin-bottom:18vh;
+    }
+    .modal-title { text-align:center; font-size:16px; font-weight:600; padding:14px; border-bottom:1px solid #f0f0f0; }
+    .modal-search { margin:10px 16px 6px; }
+    .modal-search input {
+      width:100%; border:1.5px solid #e0e0e0; border-radius:12px; padding:11px 14px;
+      font-size:14px; outline:none;
+    }
+    .modal-search input:focus { border-color:var(--primary); }
+    .modal-opt {
+      width:100%; padding:14px 20px; text-align:left; border:none; background:none;
+      font-size:15px; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
+    }
+    .modal-opt:active, .modal-opt.hl { background:#f0f6ff; }
+    .modal-opt .check { color:var(--primary); }
+    .class-table-wrap {
+      margin:12px 16px; overflow-x:auto; border-radius:12px; border:1px solid #e0e0e0; background:#fff;
+    }
+    .class-table {
+      width:100%; border-collapse:collapse; font-size:12px; min-width:680px;
+    }
+    .class-table th, .class-table td {
+      border:1px solid #e8e8e8; padding:4px 3px; text-align:center; white-space:nowrap;
+      background:#fff;
+    }
+    .class-table th { background:#f7f7f7; font-weight:600; color:#333; font-size:11px; }
+    .class-table th.group { background:#f0f0f0; }
+    .class-table td.name { text-align:left; font-weight:500; min-width:100px; max-width:130px; white-space:normal; font-size:12px; padding-left:6px; }
+    .class-table td.nx { text-align:left; min-width:110px; white-space:normal; }
+    .class-table .low { color:#d32f2f; font-weight:600; }
+    .class-table .ck, .class-table .tbm { color:#1a73e8; font-weight:600; }
+    .class-table .gk { font-weight:700; }
+    .class-table input.cell {
+      width:42px; max-width:100%; border:1px solid transparent; border-radius:4px;
+      text-align:center; font-size:12px; padding:4px 2px; background:#fff; outline:none;
+    }
+    .class-table input.cell:focus { border-color:var(--primary); background:#f5f9ff; }
+    .class-table input.cell.gk { font-weight:700; }
+    .class-table input.cell.ck, .class-table input.cell.tbm { color:#1a73e8; font-weight:600; }
+    .class-table input.cell.low { color:#d32f2f; font-weight:600; }
+    .class-table input.nx-inp {
+      width:120px; min-width:90px; border:1px solid transparent; border-radius:4px;
+      font-size:11px; font-style:italic; padding:4px 6px; background:#fff; outline:none;
+    }
+    .class-table input.nx-inp:focus { border-color:var(--primary); background:#f5f9ff; }
+    .class-entry-title {
+      padding:4px 16px 6px; font-size:13px; font-weight:600; color:var(--primary);
+    }
+
+    .page-body { padding-bottom:100px; }
+    .form-card {
+      background:white; margin:12px 16px; border-radius:16px; padding:16px;
+      box-shadow:0 2px 10px rgba(0,0,0,0.05);
+    }
+    .form-group { margin-bottom:14px; }
+    .form-group:last-child { margin-bottom:0; }
+    .form-group label { display:block; font-size:12px; font-weight:500; color:var(--text2); margin-bottom:6px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width:100%; padding:11px 12px; border:1.5px solid #e0e0e0; border-radius:12px;
+      font-size:14px; outline:none; background:#fafafa; color:#000;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--primary); background:white; }
+    .form-group textarea { min-height:72px; resize:vertical; }
+
+    .btn {
+      display:block; width:calc(100% - 32px); margin:10px 16px 0; padding:13px;
+      border:none; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer;
+    }
+    .btn-primary { background:var(--primary); color:white; }
+    .btn-secondary { background:#f0f0f0; color:#333; }
+    .btn-danger { background:#ffebee; color:#c62828; }
+    .btn-sm {
+      display:inline-block; width:auto; margin:0; padding:6px 12px; font-size:12px;
+      border-radius:8px;
+    }
+
+    .list-item {
+      background:white; margin:0 16px 8px; border-radius:12px; padding:12px 14px;
+      box-shadow:0 1px 6px rgba(0,0,0,0.04); cursor:pointer; border:none; width:calc(100% - 32px);
+      text-align:left; display:block;
+    }
+    .list-item h4 { font-size:14px; font-weight:600; }
+    .list-item p { font-size:12px; color:var(--text2); margin-top:3px; }
+    .list-item .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+
+    .score-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    .score-cell { text-align:center; }
+    .score-cell span { display:block; font-size:10px; color:var(--text2); margin-bottom:4px; }
+    .score-cell input {
+      width:100%; padding:8px 4px; border:1.5px solid #e0e0e0; border-radius:8px;
+      text-align:center; font-size:14px; background:#fafafa; color:#000; outline:none;
+    }
+    .score-cell input:focus { border-color:var(--primary); }
+
+    .grade-wrap { margin:10px 16px; background:white; border-radius:14px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,0.05); border:1px solid #eee; }
+    .grade-table { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; }
+    .grade-table th {
+      background:#f8f0e8; padding:11px 6px; font-weight:600; border-bottom:1px solid #e8e0d8;
+      border-right:1px solid #e8e0d8; color:#3c4043; font-size:12px;
+    }
+    .grade-table th:last-child { border-right:none; }
+    .grade-table td {
+      padding:11px 6px; text-align:center; border-bottom:1px solid #f0f2f5;
+      border-right:1px solid #f0f2f5; vertical-align:middle;
+    }
+    .grade-table td:first-child { text-align:left; font-weight:500; padding-left:12px; }
+    .grade-table td:last-child { border-right:none; }
+    .grade-meta {
+      margin:0 16px 4px; font-size:12px; color:var(--text2);
+    }
+    .comment-row td {
+      text-align:left !important; font-size:12px; color:#5f6368; font-style:italic;
+      background:#fafbfc !important; padding:8px 12px !important;
+    }
+    .dgtx-chip {
+      display:inline-block; min-width:1.4em; margin:0 2px; padding:1px 0;
+    }
+    .grade-table tr:nth-child(even) td { background:#fafafa; }
+    .mark-low { color:#e53935; font-weight:600; }
+    .mark-gk { font-weight:700; color:#222; }
+    .mark-ck, .mark-tbm { color:#1a73e8 !important; font-weight:600; }
+    .grade-table th.col-dgtx { width:34%; }
+    .grade-table th.col-mon { width:26%; }
+    .grade-table td.col-dgtx { font-size:13px; letter-spacing:0.02em; }
+    .comment-row td {
+      text-align:left !important; font-size:12px; color:#555; padding:6px 10px !important;
+      background:#f7f7f7 !important; font-weight:400;
+    }
+
+    .section-label {
+      padding:14px 16px 4px; font-size:11px; font-weight:600; color:var(--text2);
+      letter-spacing:0.4px; text-transform:uppercase;
+    }
+    .student-banner {
+      margin:12px 16px 0; background:var(--primary); border-radius:12px; padding:12px 14px;
+      display:flex; align-items:center; gap:12px; color:white;
+    }
+    .student-banner .av {
+      width:48px; height:48px; border-radius:50%; background:white; display:flex;
+      align-items:center; justify-content:center; font-size:24px;
+    }
+    .student-banner small { opacity:0.9; font-size:12px; }
+    .student-banner strong { display:block; font-size:17px; margin-top:2px; }
+
+    .hint { text-align:center; padding:20px 16px; font-size:13px; color:var(--text2); }
+
+    .bottom-nav {
+      position:fixed; bottom:0; left:0; right:0; background:white;
+      display:flex; border-top:1px solid #e8e8e8; z-index:100;
+      max-width:480px; margin:0 auto; padding-bottom:env(safe-area-inset-bottom,0);
+      box-shadow:0 -2px 10px rgba(0,0,0,0.04);
+    }
+    .nav-item {
+      flex:1; text-align:center; padding:8px 2px 6px; font-size:11px; color:#888;
+      cursor:pointer; border:none; background:none;
+    }
+    .nav-item.active { color:var(--primary); }
+    .nav-item .icon { display:block; font-size:20px; line-height:1.2; position:relative; }
+    .nav-item .icon .dot {
+      position:absolute; top:0; left:55%; width:7px; height:7px;
+      background:#ff3b30; border-radius:50%;
+    }
+
+    .toast {
+      position:fixed; top:16px; left:50%; transform:translateX(-50%);
+      background:#333; color:white; padding:10px 18px; border-radius:12px;
+      font-size:13px; z-index:2000; display:none; white-space:nowrap;
+    }
+    .toast.show { display:block; animation:fadeIn .2s; }
+
+    .profile-field { margin-bottom:12px; }
+    .profile-field .lbl { font-size:11px; color:var(--text2); margin-bottom:2px; }
+    .profile-field .val { font-size:15px; font-weight:500; }
+
+    @media (min-width:481px) {
+      body { max-width:480px; margin:0 auto; box-shadow:0 0 40px rgba(0,0,0,0.08); }
+    }
+
+    /* Login */
+    #loginScreen {
+      position:fixed; inset:0; z-index:3000; background:linear-gradient(160deg,#1a73e8 0%,#0a4db8 100%);
+      display:flex; align-items:center; justify-content:center; padding:20px;
+    }
+    #loginScreen.hide { display:none; }
+    .login-card {
+      background:white; border-radius:20px; padding:28px 22px 24px; width:100%; max-width:380px;
+      box-shadow:0 12px 40px rgba(0,0,0,0.2);
+    }
+    .login-logo { text-align:center; margin-bottom:18px; }
+    .login-logo .badge {
+      width:72px; height:72px; margin:0 auto 10px; border-radius:18px; background:#eef0ff;
+      display:flex; align-items:center; justify-content:center;
+      box-shadow:0 2px 8px rgba(91,107,240,0.15);
+    }
+    .login-logo h1 { font-size:18px; color:#1a73e8; line-height:1.3; }
+    .ico { width:1em; height:1em; display:inline-block; vertical-align:-0.15em; }
+    .app-icon .ico { width:26px; height:26px; }
+    .nav-item .icon .ico { width:22px; height:22px; }
+    .header-btn .ico { width:20px; height:20px; }
+    .msg-unread { background:#e3f2fd; border-left:3px solid var(--primary); }
+    .subj-chip {
+      display:inline-flex; align-items:center; padding:5px 10px; margin:3px 3px 0 0;
+      border-radius:16px; border:1px solid #e0e0e0; font-size:11px; cursor:pointer; background:#fff;
+      color:#444; line-height:1.2;
+    }
+    .subj-chip.on { background:#e8f0fe; border-color:#a8c7fa; color:var(--primary); font-weight:600; }
+    .assign-block { margin-bottom:12px; }
+    .assign-block .ab-title { font-size:12px; font-weight:600; color:var(--text2); margin-bottom:6px; }
+    .assign-actions { display:flex; gap:6px; margin-top:8px; }
+    .assign-actions .btn { flex:1; margin:0; padding:8px; font-size:12px; }
+    .lock-banner {
+      margin:12px 16px; padding:14px; border-radius:12px; background:#fff3e0; color:#e65100;
+      font-size:13px; line-height:1.45;
+    }
+    .login-logo p { font-size:13px; color:#666; margin-top:4px; }
+    .login-err {
+      background:#ffebee; color:#c62828; font-size:13px; padding:10px 12px; border-radius:10px;
+      margin-bottom:12px; display:none;
+    }
+    .login-err.show { display:block; }
+    .login-hint { font-size:11px; color:#888; margin-top:14px; line-height:1.45; text-align:center; }
+    #appRoot.hide { display:none; }
+    .role-student .teacher-only { display:none !important; }
+    body:not(.role-student) .student-only { display:none !important; }
+    /* học sinh: hiện Tin nhắn đúng kiểu app / nav */
+    .role-student button.app-item.student-only { display:block !important; }
+    .role-student .nav-item.student-only { display:flex !important; flex-direction:column; align-items:center; justify-content:center; }
+    body:not(.role-admin) .admin-only { display:none !important; }
+    .seg-tabs {
+      display:flex; margin:12px 16px 8px; background:#e8eef7; border-radius:12px; padding:3px; gap:3px;
+    }
+    .seg-tabs button {
+      flex:1; border:none; background:transparent; border-radius:10px; padding:10px 8px;
+      font-size:13px; font-weight:600; color:#5f6368; cursor:pointer;
+    }
+    .seg-tabs button.on {
+      background:#fff; color:var(--primary); box-shadow:0 1px 4px rgba(0,0,0,0.08);
+    }
+    .info-hero {
+      text-align:center; padding:20px 16px 8px;
+    }
+    .info-logo {
+      width:72px; height:72px; margin:0 auto 12px; border-radius:20px;
+      background:#e8f0fe; display:flex; align-items:center; justify-content:center;
+      box-shadow:0 4px 14px rgba(26,115,232,0.12);
+    }
+    .info-school-name {
+      font-size:17px; font-weight:700; color:#1f1f1f; line-height:1.35;
+    }
+    .info-school-sub {
+      font-size:12px; color:var(--text2); margin-top:4px;
+    }
+    .info-row {
+      display:flex; gap:12px; align-items:flex-start;
+      padding:12px 0; border-bottom:1px solid #f0f0f0;
+    }
+    .info-ico {
+      width:40px; height:40px; border-radius:12px; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .info-lab { font-size:11px; color:var(--text2); font-weight:500; }
+    .info-val { font-size:15px; font-weight:600; margin-top:2px; color:#222; }
+    .info-sub { font-size:12px; color:#888; margin-top:2px; line-height:1.35; }
+    .logout-btn {
+      background:rgba(255,255,255,0.2); border:none; color:white; font-size:12px;
+      padding:6px 10px; border-radius:8px; cursor:pointer; font-weight:600;
+    }
+  </style>
+</head>
+<body>
+  <!-- ĐĂNG NHẬP -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="badge" id="appLogoBadge">
+          <svg width="40" height="40" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 10L8 22l24 12 20-10v14h4V22L32 10z" fill="#5B6BF0"/>
+            <path d="M16 28v12c0 6 7.2 11 16 11s16-5 16-11V28l-16 8-16-8z" fill="#7B88F7"/>
+            <path d="M52 26v18" stroke="#5B6BF0" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="52" cy="46" r="3" fill="#5B6BF0"/>
+            <path d="M20 36c2.5 3 7 5 12 5s9.5-2 12-5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+          </svg>
+        </div>
+        <h1>Phần mềm quản lý nhà trường</h1>
+        <p>Phiên bản 2.0 · Đăng nhập để tiếp tục</p>
+      </div>
+      <div class="login-err" id="loginErr">Sai tài khoản hoặc mật khẩu</div>
+      <form id="loginForm" onsubmit="event.preventDefault(); doLogin(); return false;">
+        <div class="form-group">
+          <label>Số tài khoản</label>
+          <input type="text" id="loginUser" placeholder="GV: Giaovien@thcs · HS: mã học sinh" autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label>Mật khẩu</label>
+          <input type="password" id="loginPass" placeholder="Nhập mật khẩu" autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" id="btnLogin" style="width:100%;margin:16px 0 0;">Đăng nhập</button>
+      </form>
+      <p class="login-hint">
+        Giáo viên: Giaovien@thcs / Giaovien123<br>
+        Học sinh: mã học sinh + mật khẩu do giáo viên cấp trong hồ sơ
+      </p>
+    </div>
+  </div>
+
+  <div id="appRoot" class="hide">
+  <header class="app-header" id="header">
+    <button type="button" class="header-back" id="btnBack" onclick="goHome()">← Quay lại</button>
+    <div class="header-top" id="headerHome">
+      <button type="button" class="school-info" id="btnSchool" onclick="openSchool()">
+        <span id="schoolTitle">Trường THCS Nguyễn Đắc Thắng</span>
+        <small id="schoolHint">Nhấn để chỉnh sửa</small>
+      </button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="logout-btn" onclick="doLogout()">Đăng xuất</button>
+        <button type="button" class="header-btn teacher-only" id="btnBell" onclick="openNoti()" aria-label="Thông báo">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+          <span class="dot"></span>
+        </button>
+      </div>
+    </div>
+    <div class="page-title" id="pageTitle" style="display:none;"></div>
+  </header>
+
+  <div class="info-card" id="teacherCard">
+    <div class="ic-avatar" id="roleAvatar">
+      <svg class="ico" style="width:24px;height:24px;color:#1a73e8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </div>
+    <div class="ic-info">
+      <h3 id="roleTitle">Giáo viên</h3>
+      <p id="teacherSub">Trường THCS Nguyễn Đắc Thắng</p>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <div class="page active" id="page-home">
+    <div class="home-body">
+      <div class="apps-grid">
+        <button type="button" class="app-item teacher-only" onclick="openSoDiem()">
+          <div class="app-icon" style="background:#e8f5e9;color:#2e7d32;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <div class="app-name">Sổ điểm</div>
+        </button>
+        <button type="button" class="app-item" onclick="openKQHT()">
+          <div class="app-icon" style="background:#e3f2fd;color:#1565c0;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/></svg>
+          </div>
+          <div class="app-name">KQ học tập</div>
+        </button>
+        <button type="button" class="app-item teacher-only" onclick="openClass()">
+          <div class="app-icon" style="background:#fff3e0;color:#ef6c00;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+          </div>
+          <div class="app-name">Lớp học</div>
+        </button>
+        <button type="button" class="app-item teacher-only" onclick="openStudent()">
+          <div class="app-icon" style="background:#f3e5f5;color:#7b1fa2;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="app-name">Hồ sơ học sinh</div>
+        </button>
+        <button type="button" class="app-item teacher-only" onclick="openNoti()">
+          <div class="app-icon" style="background:#e0f7fa;color:#00838f;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+          </div>
+          <div class="app-name">Thông báo</div>
+        </button>
+        <button type="button" class="app-item teacher-only admin-only" onclick="openHR()">
+          <div class="app-icon" style="background:#fce4ec;color:#c2185b;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div class="app-name">Nhân sự</div>
+        </button>
+        <button type="button" class="app-item student-only" id="appMessages" onclick="openMessages()">
+          <div class="app-icon" style="background:#e8eaf6;color:#3949ab;position:relative;">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="dot" id="msgDot" style="display:none;position:absolute;top:6px;right:6px;"></span>
+          </div>
+          <div class="app-name">Tin nhắn</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SỔ ĐIỂM — nhập theo lớp -->
+  <div class="page" id="page-sodiem">
+    <div class="page-body">
+      <div class="selector-bar" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <button type="button" class="selector" onclick="pickClass('sd')">
+          <div class="selector-label">Lớp</div>
+          <div class="selector-value"><span id="sdClass">Chọn</span><span class="arrow">▼</span></div>
+        </button>
+        <button type="button" class="selector" onclick="pickSemester('sd')">
+          <div class="selector-label">Học kỳ</div>
+          <div class="selector-value"><span id="sdSemester">Chọn</span><span class="arrow">▼</span></div>
+        </button>
+        <button type="button" class="selector" onclick="pickSubject()">
+          <div class="selector-label">Môn</div>
+          <div class="selector-value"><span id="sdSubject">Chọn</span><span class="arrow">▼</span></div>
+        </button>
+      </div>
+      <p class="hint" id="sdHint">Chọn lớp · học kỳ · môn để nhập điểm cả lớp.</p>
+      <div id="classEntryBox" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- KQHT -->
+  <div class="page" id="page-kqht">
+    <div class="page-body">
+      <div class="selector-bar vertical">
+        <button type="button" class="selector" id="kqPickStudent" onclick="pickStudent('kq')">
+          <div class="selector-label">Học sinh</div>
+          <div class="selector-value"><span id="kqStudent">— Chọn học sinh —</span><span class="arrow">▼</span></div>
+        </button>
+        <button type="button" class="selector" id="kqPickClass" onclick="pickClass('kq')">
+          <div class="selector-label">Lớp học</div>
+          <div class="selector-value"><span id="kqClass">— Chọn lớp —</span><span class="arrow">▼</span></div>
+        </button>
+        <button type="button" class="selector" id="kqPickSemester" onclick="pickSemester('kq')">
+          <div class="selector-label">Học kỳ</div>
+          <div class="selector-value"><span id="kqSemester">— Chọn học kỳ —</span><span class="arrow">▼</span></div>
+        </button>
+      </div>
+      <button type="button" class="btn btn-primary" id="kqConfirmBtn" onclick="confirmKQHT()">Xác nhận xem bảng điểm</button>
+      <div id="kqhtResult" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- LỚP HỌC -->
+  <div class="page" id="page-class">
+    <div class="page-body">
+      <div id="classMain">
+        <div class="form-card">
+          <div class="form-group">
+            <label>Tên lớp</label>
+            <input type="text" id="newClassName" placeholder="VD: 8.11">
+          </div>
+          <div class="form-group">
+            <label>Năm học</label>
+            <input type="text" id="newClassYear" placeholder="2026-2027" value="2026-2027">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="createClass()">Tạo lớp</button>
+        <div style="padding:16px 16px 0;">
+          <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Danh sách lớp</div>
+          <div id="classList"></div>
+        </div>
+      </div>
+      <div id="classDetail" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- HỒ SƠ HỌC SINH -->
+  <div class="page" id="page-student">
+    <div class="page-body">
+      <div id="studentMain">
+        <div class="form-card">
+          <div class="form-group">
+            <label>Mã học sinh (dùng để đăng nhập)</label>
+            <input type="text" id="newStuCode" placeholder="VD: HS001">
+          </div>
+          <div class="form-group">
+            <label>Mật khẩu đăng nhập học sinh</label>
+            <input type="text" id="newStuPass" placeholder="VD: HS123456">
+          </div>
+          <div class="form-group">
+            <label>Họ và tên học sinh</label>
+            <input type="text" id="newStuName" placeholder="Nhập họ tên">
+          </div>
+          <div class="form-group">
+            <label>Chọn lớp</label>
+            <button type="button" class="selector" style="width:100%;" onclick="pickNewStuClass()">
+              <div class="selector-label">Lớp học</div>
+              <div class="selector-value"><span id="newStuClassLabel">— Chọn lớp —</span><span class="arrow">▼</span></div>
+            </button>
+            <input type="hidden" id="newStuClass" value="">
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <textarea id="newStuNote" placeholder="Ghi chú (không bắt buộc)"></textarea>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="createStudent()">Tạo hồ sơ</button>
+        <div style="padding:16px 16px 0;">
+          <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Danh sách học sinh (A–Z)</div>
+          <div id="studentList"></div>
+        </div>
+      </div>
+      <div id="studentDetail" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO -->
+  <div class="page" id="page-noti">
+    <div class="page-body">
+      <!-- Admin: gửi tin -->
+      <div id="notiAdminBox">
+        <div class="seg-tabs" id="notiTabs">
+          <button type="button" class="on" data-tab="teacher" onclick="setNotiTab('teacher')">Giáo viên</button>
+          <button type="button" data-tab="student" onclick="setNotiTab('student')">Học sinh</button>
+        </div>
+        <div class="form-card">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.4;" id="notiHint">
+            Gửi thông báo tới tài khoản <b>giáo viên</b>.
+          </div>
+          <div class="form-group">
+            <label id="msgToLabel">Chọn giáo viên nhận</label>
+            <select id="msgToTarget"></select>
+          </div>
+          <div class="form-group">
+            <label>Tiêu đề</label>
+            <input type="text" id="msgTitle" placeholder="VD: Họp chuyên môn">
+          </div>
+          <div class="form-group">
+            <label>Nội dung</label>
+            <textarea id="msgBody" placeholder="Nhập nội dung thông báo..."></textarea>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="sendMessage()">Gửi thông báo</button>
+        <div style="padding:16px 16px 0;">
+          <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Tin đã gửi</div>
+          <div id="sentMsgList"></div>
+        </div>
+      </div>
+      <!-- Giáo viên thường: hộp thư đến -->
+      <div id="notiTeacherInbox" style="display:none;padding-top:8px;">
+        <div id="teacherInboxList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIN NHẮN (học sinh) -->
+  <div class="page" id="page-messages">
+    <div class="page-body" style="padding-top:12px;">
+      <div id="inboxList"></div>
+    </div>
+  </div>
+
+  <!-- NHÂN SỰ -->
+  <div class="page" id="page-hr">
+    <div class="page-body">
+      <div id="hrMain">
+        <div class="form-card">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.4;">
+            Tạo tài khoản giáo viên. Sau khi lưu, giáo viên đăng nhập ngay bằng số tài khoản và mật khẩu bên dưới.
+          </div>
+          <div class="form-group">
+            <label>Họ và tên giáo viên</label>
+            <input type="text" id="newTeaName" placeholder="VD: Nguyễn Văn A">
+          </div>
+          <div class="form-group">
+            <label>Số tài khoản</label>
+            <input type="text" id="newTeaUser" placeholder="VD: gv.toan@thcs">
+          </div>
+          <div class="form-group">
+            <label>Mật khẩu</label>
+            <input type="text" id="newTeaPass" placeholder="VD: Gv123456">
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <textarea id="newTeaNote" placeholder="Bộ môn, chức vụ... (không bắt buộc)"></textarea>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="createTeacher()">Tạo tài khoản giáo viên</button>
+        <div style="padding:16px 16px 0;">
+          <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Danh sách giáo viên</div>
+          <div id="teacherList"></div>
+        </div>
+      </div>
+      <div id="hrDetail" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- TRƯỜNG -->
+  <div class="page" id="page-school">
+    <div class="page-body">
+      <div class="form-card">
+        <div class="form-group">
+          <label>Cấp học</label>
+          <select id="schoolLevel">
+            <option value="TH">TH</option>
+            <option value="THCS" selected>THCS</option>
+            <option value="THPT">THPT</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tên trường</label>
+          <input type="text" id="schoolName" value="Nguyễn Đắc Thắng">
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" id="btnSaveSchool" onclick="saveSchool()">Lưu</button>
+      <button type="button" class="btn btn-secondary" onclick="openInfo()">Quay lại Thông tin</button>
+    </div>
+  </div>
+
+  <!-- THÔNG TIN (hub) -->
+  <div class="page" id="page-info">
+    <div class="page-body" style="padding-top:12px;">
+      <div id="infoHub"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" id="navHome" onclick="goHome()">
+      <span class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></span>Trang chủ
+    </button>
+    <button type="button" class="nav-item" id="navInfo" onclick="openInfo()">
+      <span class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>Thông tin
+    </button>
+  </nav>
+
+  <div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal-sheet">
+      <div class="modal-title" id="modalTitle">Chọn</div>
+      <div class="modal-search" id="modalSearchWrap" style="display:none;">
+        <input type="text" id="modalSearch" placeholder="Gõ tên rồi Enter để lọc..." autocomplete="off">
+      </div>
+      <div id="modalOptions"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  </div><!-- /appRoot -->
+  <div id="appBusy" aria-hidden="true">
+    <div class="busy-card">
+      <div class="spin"></div>
+      <div class="busy-text">Đang tải…</div>
+    </div>
+  </div>
+
+<script>
+const ACTION_DELAY = 500; // ms — chuyển trang / mở app (không áp dụng nút Quay lại)
+let _busyTimer = null;
+function withDelay(fn) {
+  return function() {
+    const args = arguments;
+    const self = this;
+    const busy = document.getElementById("appBusy");
+    if (busy) busy.classList.add("show");
+    document.body.classList.add("busy");
+    clearTimeout(_busyTimer);
+    _busyTimer = setTimeout(function() {
+      if (busy) busy.classList.remove("show");
+      document.body.classList.remove("busy");
+      try { fn.apply(self, args); } catch (e) { console.error(e); }
+    }, ACTION_DELAY);
+  };
+}
+const KEY = "so-diem-v3";
+const SESSION_KEY = "so-diem-session";
+const TEACHER_USER = "Giaovien@thcs";
+const TEACHER_PASS = "Giaovien123";
+const SCORE_SUBJECTS = ["Toán học","Lịch sử và Địa lí","Khoa học tự nhiên","Tin học","Ngữ văn","Ngoại ngữ","GDCD","Công nghệ"];
+const DC_SUBJECTS = ["Giáo dục thể chất","Nghệ thuật","Nội dung giáo dục của địa phương","Hoạt động trải nghiệm, hướng nghiệp"];
+const SEMESTERS = ["Học kỳ 1","Học kỳ 2","Cả năm"];
+
+function emptyScore(type) {
+  return { tx:["","","","",""], gk:"", ck:"", tbm:"", comment:"", type };
+}
+
+function defaultState() {
+  const bag = {};
+  const put = (n, t, tx, gk="") => { bag[n] = { ...emptyScore(t), tx:[...tx,"","","","",""].slice(0,5), gk }; };
+  put("Toán học","score",["10","10"]);
+  put("Lịch sử và Địa lí","score",["10","10"]);
+  put("Khoa học tự nhiên","score",["9","10"]);
+  put("Tin học","score",["8.5"],"10");
+  put("Ngữ văn","score",["8.5","10"]);
+  put("Ngoại ngữ","score",["10","9.5"]);
+  put("GDCD","score",["9"]);
+  put("Công nghệ","score",["9","9"],"9.5");
+  put("Giáo dục thể chất","dc",["Đ"],"Đ");
+  put("Nghệ thuật","dc",["Đ"],"Đ");
+  put("Hoạt động trải nghiệm, hướng nghiệp","dc",["Đ"]);
+  return {
+    school: { level:"THCS", name:"Nguyễn Đắc Thắng" },
+    classes: [{ id:1, name:"8.11", year:"2026-2027" }],
+    teachers: [{
+      id:1, username:"Giaovien@thcs", password:"Giaovien123",
+      name:"Quản trị viên", note:"Tài khoản admin mặc định", locked:false,
+      subjects: SCORE_SUBJECTS.concat(DC_SUBJECTS),
+      classIds: [] // admin: gán tất cả lớp khi load
+    }],
+    students: [{
+      id:1, code:"HS001", password:"HS001", name:"Lê Minh Khang", classId:1, note:"",
+      scores: { "Học kỳ 1": bag }
+    }],
+    messages: [],
+    seenNoti: false
+  };
+}
+
+/* Code Editor / iframe thường chặn localStorage & sessionStorage → dùng bộ nhớ tạm */
+const memStore = { data: null, session: null };
+
+function safeGetItem(which, key) {
+  try {
+    const store = which === "session" ? window.sessionStorage : window.localStorage;
+    return store.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+function safeSetItem(which, key, val) {
+  try {
+    const store = which === "session" ? window.sessionStorage : window.localStorage;
+    store.setItem(key, val);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function safeRemoveItem(which, key) {
+  try {
+    const store = which === "session" ? window.sessionStorage : window.localStorage;
+    store.removeItem(key);
+  } catch (_) {}
+}
+
+function load() {
+  try {
+    let raw = safeGetItem("local", KEY);
+    if (!raw && memStore.data) raw = memStore.data;
+    if (!raw) return defaultState();
+    const p = JSON.parse(raw);
+    if (!p.students || !p.classes) return defaultState();
+    if (!Array.isArray(p.teachers) || !p.teachers.length) {
+      p.teachers = [{
+        id:1, username:TEACHER_USER, password:TEACHER_PASS,
+        name:"Quản trị viên", note:"Tài khoản admin mặc định", locked:false,
+        subjects: SCORE_SUBJECTS.concat(DC_SUBJECTS)
+      }];
+    }
+    p.teachers = p.teachers.map(t => {
+      const isAdmin = String(t.username).toLowerCase() === TEACHER_USER.toLowerCase();
+      if (!Array.isArray(t.subjects)) {
+        t.subjects = isAdmin ? SCORE_SUBJECTS.concat(DC_SUBJECTS) : [];
+      }
+      if (!Array.isArray(t.classIds)) {
+        // Admin: toàn bộ lớp; GV khác: chưa phân công lớp
+        t.classIds = isAdmin ? (p.classes || []).map(c => c.id) : [];
+      }
+      if (isAdmin && (!t.name || t.name === "Giáo viên chủ nhiệm" || t.name === "Giáo viên")) {
+        t.name = "Quản trị viên";
+      }
+      return t;
+    });
+    if (!Array.isArray(p.messages)) p.messages = [];
+    p.students = p.students.map(s => {
+      if (!s.scores) s.scores = {};
+      const vals = Object.values(s.scores);
+      if (vals.length && vals[0] && Array.isArray(vals[0].tx)) {
+        s.scores = { "Học kỳ 1": s.scores };
+      }
+      if (!s.code) s.code = "HS" + String(s.id).padStart(3,"0");
+      if (s.password == null || s.password === "") s.password = s.code;
+      if (s.note == null) s.note = "";
+      return s;
+    });
+    return p;
+  } catch {
+    return defaultState();
+  }
+}
+
+function save() {
+  try {
+    const raw = JSON.stringify(state);
+    memStore.data = raw;
+    safeSetItem("local", KEY, raw);
+  } catch (_) {}
+}
+
+let currentUser = null; // { role:'teacher'|'student', studentId?:number }
+
+function loadSession() {
+  try {
+    const raw = safeGetItem("session", SESSION_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (_) {}
+    }
+    return memStore.session;
+  } catch {
+    return memStore.session;
+  }
+}
+function saveSession(u) {
+  memStore.session = u || null;
+  try {
+    if (u) safeSetItem("session", SESSION_KEY, JSON.stringify(u));
+    else safeRemoveItem("session", SESSION_KEY);
+  } catch (_) {}
+}
+
+function showLoginErr(msg) {
+  const err = document.getElementById("loginErr");
+  if (!err) return;
+  err.textContent = msg || "Sai tài khoản hoặc mật khẩu";
+  err.classList.add("show");
+}
+
+function doLogin() {
+  try {
+    const userEl = document.getElementById("loginUser");
+    const passEl = document.getElementById("loginPass");
+    const user = (userEl && userEl.value || "").trim();
+    const pass = (passEl && passEl.value || "").trim();
+    const err = document.getElementById("loginErr");
+    if (err) err.classList.remove("show");
+    if (!user || !pass) {
+      showLoginErr("Nhập đủ số tài khoản và mật khẩu");
+      return false;
+    }
+    // Giáo viên từ danh sách Nhân sự (đồng bộ ngay)
+    const teachers = (state && state.teachers) || [];
+    let tea = teachers.find(t =>
+      String(t.username || "").toLowerCase() === user.toLowerCase() &&
+      String(t.password || "") === pass
+    );
+    // Dự phòng tài khoản mặc định
+    if (!tea && user.toLowerCase() === TEACHER_USER.toLowerCase() && pass === TEACHER_PASS) {
+      tea = { id: 0, username: TEACHER_USER, name: "Quản trị viên", password: TEACHER_PASS };
+    }
+    if (tea) {
+      if (tea.locked) {
+        showLoginErr("Tài khoản giáo viên đã bị khóa");
+        return false;
+      }
+      currentUser = { role: "teacher", teacherId: tea.id, name: tea.name || "Quản trị viên" };
+      saveSession(currentUser);
+      enterApp();
+      return false;
+    }
+    const st = (state.students || []).find(s =>
+      String(s.code || "").toLowerCase() === user.toLowerCase() &&
+      String(s.password || "") === pass
+    );
+    if (st) {
+      currentUser = { role: "student", studentId: st.id };
+      saveSession(currentUser);
+      enterApp();
+      return false;
+    }
+    showLoginErr("Sai tài khoản hoặc mật khẩu");
+  } catch (e) {
+    showLoginErr("Lỗi đăng nhập: " + (e && e.message ? e.message : "không xác định"));
+  }
+  return false;
+}
+
+function doLogout() {
+  currentUser = null;
+  saveSession(null);
+  document.getElementById("loginScreen").classList.remove("hide");
+  document.getElementById("appRoot").classList.add("hide");
+  document.getElementById("loginUser").value = "";
+  document.getElementById("loginPass").value = "";
+  document.getElementById("loginErr").classList.remove("show");
+  document.body.classList.remove("role-student");
+  document.body.classList.remove("role-admin");
+}
+
+function enterApp() {
+  try {
+    const login = document.getElementById("loginScreen");
+    const root = document.getElementById("appRoot");
+    if (login) login.classList.add("hide");
+    if (root) root.classList.remove("hide");
+    document.body.classList.toggle("role-student", !!(currentUser && currentUser.role === "student"));
+    applyRoleUI();
+    if (currentUser && currentUser.role === "student") {
+      const st = state.students.find(s => s.id === currentUser.studentId);
+      if (st) {
+        kq.studentId = st.id;
+        kq.classId = st.classId;
+        kq.semester = "Học kỳ 1";
+        kq.shown = false;
+      }
+      openKQHT();
+    } else {
+      goHome();
+    }
+    refreshHeader();
+  } catch (e) {
+    showLoginErr("Lỗi vào app: " + (e && e.message ? e.message : "không xác định"));
+    const login = document.getElementById("loginScreen");
+    const root = document.getElementById("appRoot");
+    if (login) login.classList.remove("hide");
+    if (root) root.classList.add("hide");
+  }
+}
+
+function isAdminUser() {
+  if (!currentUser || currentUser.role !== "teacher") return false;
+  const t = currentTeacher();
+  if (t) return String(t.username || "").toLowerCase() === TEACHER_USER.toLowerCase();
+  // fallback đăng nhập dự phòng admin
+  return String(currentUser.name || "").includes("Quản trị") || currentUser.teacherId === 0 || currentUser.teacherId === 1;
+}
+
+function applyRoleUI() {
+  const isStu = currentUser && currentUser.role === "student";
+  document.body.classList.toggle("role-student", isStu);
+  document.body.classList.toggle("role-admin", !isStu && isAdminUser());
+  const st = isStu ? state.students.find(s => s.id === currentUser.studentId) : null;
+  const av = document.getElementById("roleAvatar");
+  const title = document.getElementById("roleTitle");
+  const hint = document.getElementById("schoolHint");
+  const btn = document.getElementById("btnSchool");
+  if (av) {
+    av.innerHTML = isStu
+      ? `<svg class="ico" style="width:24px;height:24px;color:#1a73e8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`
+      : `<svg class="ico" style="width:24px;height:24px;color:#1a73e8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+  }
+  if (title) {
+    if (isStu) title.textContent = st ? st.name : "Học sinh";
+    else title.textContent = (currentUser && currentUser.name) ? currentUser.name : "Giáo viên";
+  }
+  if (hint) hint.textContent = isStu ? "Tài khoản học sinh" : "Nhấn để chỉnh sửa";
+  if (btn) {
+    btn.disabled = !!isStu;
+    btn.style.pointerEvents = isStu ? "none" : "auto";
+  }
+  updateMsgBadge();
+}
+
+function currentTeacher() {
+  if (!currentUser || currentUser.role !== "teacher") return null;
+  return (state.teachers || []).find(x => x.id === currentUser.teacherId) || null;
+}
+
+function teacherSubjects() {
+  const t = currentTeacher();
+  if (!t) {
+    // fallback admin đăng nhập dự phòng
+    if (currentUser && currentUser.role === "teacher") return SCORE_SUBJECTS.concat(DC_SUBJECTS);
+    return [];
+  }
+  return Array.isArray(t.subjects) ? t.subjects : [];
+}
+
+function teacherClassIds() {
+  const t = currentTeacher();
+  if (!t) {
+    if (currentUser && currentUser.role === "teacher") return (state.classes || []).map(c => c.id);
+    return [];
+  }
+  // Admin mặc định: nếu classIds rỗng nhưng là admin → coi như mọi lớp
+  if (String(t.username).toLowerCase() === TEACHER_USER.toLowerCase() && (!t.classIds || !t.classIds.length)) {
+    return (state.classes || []).map(c => c.id);
+  }
+  return Array.isArray(t.classIds) ? t.classIds.map(Number) : [];
+}
+
+function canEnterGrades() {
+  return teacherSubjects().length > 0 && teacherClassIds().length > 0;
+}
+
+function allowedClasses() {
+  const ids = teacherClassIds();
+  return sortedClasses().filter(c => ids.indexOf(c.id) >= 0);
+}
+
+function givenName(name) {
+  const p = name.trim().split(/\s+/);
+  return p[p.length-1] || name;
+}
+function vnSort(a,b) {
+  const g = givenName(a).localeCompare(givenName(b),"vi",{sensitivity:"base"});
+  return g !== 0 ? g : a.localeCompare(b,"vi",{sensitivity:"base"});
+}
+
+let state = load();
+let page = "home";
+let sd = { studentId:null, classId:null, semester:null, subject:null, hits:null };
+let kq = { studentId:null, classId:null, semester:null, shown:false };
+let modalCtx = null;
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function scoreBag(stu, sem) {
+  if (!stu.scores[sem]) stu.scores[sem] = {};
+  return stu.scores[sem];
+}
+
+function calcTbm(s) {
+  // Chỉ hiện TBM khi đã nhập tay — không tự tính trung bình
+  if (!s) return "";
+  if (s.tbm != null && String(s.tbm).trim() !== "") return String(s.tbm).trim();
+  return "";
+}
+
+function markHtml(val, kind) {
+  if (val === null || val === undefined || val === "") return "";
+  const n = parseFloat(String(val).replace(",", "."));
+  // Điểm < 5: đỏ; CK/TBM luôn ưu tiên xanh nếu ≥ 5
+  if (!isNaN(n) && n < 5) return `<span class="mark-low">${esc(String(val))}</span>`;
+  if (kind === "gk") return `<span class="mark-gk">${esc(String(val))}</span>`;
+  if (kind === "ck") return `<span class="mark-ck">${esc(String(val))}</span>`;
+  if (kind === "tbm") return `<span class="mark-tbm">${esc(String(val))}</span>`;
+  return esc(String(val));
+}
+
+function nextId(list) {
+  let max = 0;
+  (list || []).forEach(x => { if (x && x.id > max) max = x.id; });
+  return max + 1;
+}
+
+function classLabel(id) {
+  const c = state.classes.find(x => x.id === id);
+  return c ? `${c.name} (${c.year})` : "";
+}
+
+function refreshHeader() {
+  const home = page === "home";
+  document.getElementById("headerHome").style.display = home ? "flex" : "none";
+  document.getElementById("btnBack").classList.toggle("show", !home);
+  document.getElementById("pageTitle").style.display = home ? "none" : "block";
+  // Thẻ thông tin chỉ hiện trang chủ + KQHT
+  document.getElementById("teacherCard").classList.toggle("hide", page !== "home" && page !== "kqht");
+  const titles = {
+    sodiem:"Sổ điểm", kqht:"Kết quả học tập", class:"Lớp học",
+    student:"Hồ sơ học sinh", noti:"Thông báo", school:"Thông tin trường",
+    hr:"Nhân sự", messages:"Tin nhắn", info:"Thông tin"
+  };
+  document.getElementById("pageTitle").textContent = titles[page] || "";
+  document.getElementById("schoolTitle").textContent = `Trường ${state.school.level} ${state.school.name}`;
+  document.getElementById("teacherSub").textContent = `Trường ${state.school.level} ${state.school.name}`;
+  updateMsgBadge();
+  ["navHome","navInfo"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active");
+  });
+  if (page === "home") {
+    const n = document.getElementById("navHome");
+    if (n) n.classList.add("active");
+  }
+  if (page === "info" || page === "school" || page === "class" || page === "student" || page === "hr") {
+    const n = document.getElementById("navInfo");
+    if (n) n.classList.add("active");
+  }
+}
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("page-" + id).classList.add("active");
+  page = id;
+  refreshHeader();
+  window.scrollTo(0,0);
+}
+
+function goHome() {
+  const cd = document.getElementById("classDetail");
+  const cm = document.getElementById("classMain");
+  const sd = document.getElementById("studentDetail");
+  const sm = document.getElementById("studentMain");
+  const hd = document.getElementById("hrDetail");
+  const hm = document.getElementById("hrMain");
+  if (cd) cd.style.display = "none";
+  if (cm) cm.style.display = "block";
+  if (sd) sd.style.display = "none";
+  if (sm) sm.style.display = "block";
+  if (hd) hd.style.display = "none";
+  if (hm) hm.style.display = "block";
+  showPage("home");
+}
+
+function openSoDiem() {
+  if (currentUser && currentUser.role === "student") { toast("Học sinh chỉ xem KQ học tập"); return; }
+  showPage("sodiem");
+  updateSdUI();
+  const lock = document.getElementById("sdLock");
+  const hint = document.getElementById("sdHint");
+  const box = document.getElementById("classEntryBox");
+  if (!canEnterGrades()) {
+    if (!lock) {
+      const ban = document.createElement("div");
+      ban.id = "sdLock";
+      ban.className = "lock-banner";
+      ban.innerHTML = "<b>Sổ điểm đang khóa.</b> Cần phân công <b>môn</b> và <b>lớp</b> trong Nhân sự.";
+      const body = document.querySelector("#page-sodiem .page-body");
+      if (body) body.insertBefore(ban, body.firstChild);
+    } else lock.style.display = "block";
+    if (box) box.style.display = "none";
+    if (hint) {
+      hint.style.display = "block";
+      hint.textContent = "Không thể nhập điểm — chưa được phân công môn.";
+    }
+  } else {
+    if (lock) lock.style.display = "none";
+    tryShowClassEntry();
+  }
+}
+function openKQHT() {
+  showPage("kqht");
+  const isStu = currentUser && currentUser.role === "student";
+  if (isStu) {
+    const st = state.students.find(s => s.id === currentUser.studentId);
+    if (st) {
+      kq.studentId = st.id;
+      kq.classId = st.classId;
+      if (!kq.semester) kq.semester = "Học kỳ 1";
+      kq.shown = true;
+    }
+  } else {
+    // Giáo viên: luôn ẩn bảng cho đến khi bấm Xác nhận
+    kq.shown = false;
+    const box = document.getElementById("kqhtResult");
+    if (box) { box.style.display = "none"; box.innerHTML = ""; }
+  }
+  // Học sinh: chỉ để học kỳ, ẩn học sinh / lớp / nút xác nhận — bảng hiện luôn
+  const pickStu = document.getElementById("kqPickStudent");
+  const pickCls = document.getElementById("kqPickClass");
+  const btnCf = document.getElementById("kqConfirmBtn");
+  if (pickStu) pickStu.style.display = isStu ? "none" : "block";
+  if (pickCls) pickCls.style.display = isStu ? "none" : "block";
+  if (btnCf) btnCf.style.display = isStu ? "none" : "block";
+  updateKqUI();
+  if (isStu && kq.studentId && kq.semester) {
+    renderKQHT();
+  }
+}
+function openClass() {
+  if (currentUser && currentUser.role === "student") { toast("Học sinh chỉ xem KQ học tập"); return; }
+  showPage("class");
+  // GV thường: chỉ xem danh sách, ẩn form tạo
+  const form = document.querySelector("#classMain .form-card");
+  const btn = document.querySelector('#classMain button[onclick="createClass()"]');
+  if (form) form.style.display = isAdminUser() ? "block" : "none";
+  if (btn) btn.style.display = isAdminUser() ? "block" : "none";
+  renderClassList();
+}
+function openStudent() {
+  if (currentUser && currentUser.role === "student") { toast("Học sinh chỉ xem KQ học tập"); return; }
+  showPage("student");
+  const form = document.querySelector("#studentMain .form-card");
+  const btn = document.querySelector('#studentMain button[onclick="createStudent()"]');
+  if (form) form.style.display = isAdminUser() ? "block" : "none";
+  if (btn) btn.style.display = isAdminUser() ? "block" : "none";
+  renderStudentList();
+  if (isAdminUser()) fillClassSelect();
+}
+function openNoti() {
+  if (currentUser && currentUser.role === "student") {
+    openMessages();
+    return;
+  }
+  showPage("noti");
+  const adminBox = document.getElementById("notiAdminBox");
+  const teaBox = document.getElementById("notiTeacherInbox");
+  if (isAdminUser()) {
+    if (adminBox) adminBox.style.display = "block";
+    if (teaBox) teaBox.style.display = "none";
+    if (!window._notiTab) window._notiTab = "teacher";
+    setNotiTab(window._notiTab);
+    renderSentMessages();
+  } else {
+    if (adminBox) adminBox.style.display = "none";
+    if (teaBox) teaBox.style.display = "block";
+    renderTeacherInbox();
+  }
+}
+
+function setNotiTab(tab) {
+  window._notiTab = tab === "student" ? "student" : "teacher";
+  document.querySelectorAll("#notiTabs button").forEach(b => {
+    b.classList.toggle("on", b.getAttribute("data-tab") === window._notiTab);
+  });
+  const hint = document.getElementById("notiHint");
+  const lab = document.getElementById("msgToLabel");
+  if (window._notiTab === "teacher") {
+    if (hint) hint.innerHTML = "Gửi thông báo tới tài khoản <b>giáo viên</b>.";
+    if (lab) lab.textContent = "Chọn giáo viên nhận";
+    fillMsgTargetSelect("teacher");
+  } else {
+    if (hint) hint.innerHTML = "Gửi thông báo tới tài khoản <b>học sinh</b> (hiện trong Tin nhắn).";
+    if (lab) lab.textContent = "Chọn học sinh nhận";
+    fillMsgTargetSelect("student");
+  }
+}
+
+function fillMsgTargetSelect(tab) {
+  const sel = document.getElementById("msgToTarget");
+  if (!sel) return;
+  if (tab === "teacher") {
+    const list = (state.teachers || []).filter(t =>
+      String(t.username || "").toLowerCase() !== TEACHER_USER.toLowerCase() && !t.locked
+    );
+    sel.innerHTML = list.length
+      ? list.map(t => `<option value="t:${t.id}">${esc(t.name)} (${esc(t.username)})</option>`).join("")
+      : `<option value="">Chưa có giáo viên</option>`;
+  } else {
+    const list = sortedStudents();
+    sel.innerHTML = list.length
+      ? list.map(s => `<option value="s:${s.id}">${esc(s.name)} (${esc(s.code || "")})</option>`).join("")
+      : `<option value="">Chưa có học sinh</option>`;
+  }
+}
+
+function sendMessage() {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được gửi thông báo"); return; }
+  if (!state.messages) state.messages = [];
+  const raw = (document.getElementById("msgToTarget") || {}).value || "";
+  const title = document.getElementById("msgTitle").value.trim();
+  const body = document.getElementById("msgBody").value.trim();
+  if (!raw) { toast("Chọn người nhận"); return; }
+  if (!title && !body) { toast("Nhập tiêu đề hoặc nội dung"); return; }
+  const id = nextId(state.messages);
+  const fromName = (currentUser && currentUser.name) || "Quản trị viên";
+  let label = "";
+  if (raw.startsWith("t:")) {
+    const tid = Number(raw.slice(2));
+    const tea = (state.teachers || []).find(t => t.id === tid);
+    if (!tea) { toast("Không tìm thấy giáo viên"); return; }
+    state.messages.unshift({
+      id, toRole: "teacher", toTeacherId: tid,
+      fromName, title: title || "(Không tiêu đề)", body: body || "",
+      createdAt: new Date().toISOString(), read: false
+    });
+    label = tea.name;
+  } else {
+    const sid = Number(raw.slice(2));
+    const st = state.students.find(s => s.id === sid);
+    if (!st) { toast("Không tìm thấy học sinh"); return; }
+    state.messages.unshift({
+      id, toRole: "student", toStudentId: sid,
+      fromName, title: title || "(Không tiêu đề)", body: body || "",
+      createdAt: new Date().toISOString(), read: false
+    });
+    label = st.name;
+  }
+  save();
+  document.getElementById("msgTitle").value = "";
+  document.getElementById("msgBody").value = "";
+  toast("Đã gửi tới " + label);
+  renderSentMessages();
+}
+
+function renderSentMessages() {
+  const box = document.getElementById("sentMsgList");
+  if (!box) return;
+  const list = (state.messages || []).slice(0, 40);
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Chưa gửi tin nào</p>`;
+    return;
+  }
+  box.innerHTML = list.map(m => {
+    let to = "?";
+    if (m.toRole === "teacher" || m.toTeacherId) {
+      const tea = (state.teachers || []).find(t => t.id === m.toTeacherId);
+      to = "GV: " + (tea ? tea.name : "?");
+    } else {
+      const st = state.students.find(s => s.id === m.toStudentId);
+      to = "HS: " + (st ? st.name : "?");
+    }
+    const d = m.createdAt ? new Date(m.createdAt) : null;
+    const ds = d ? d.toLocaleString("vi-VN") : "";
+    return `<div class="list-item" style="cursor:default;">
+      <p style="font-size:11px;color:#888;">${esc(ds)} · Tới ${esc(to)}</p>
+      <h4 style="margin-top:4px;">${esc(m.title)}</h4>
+      <p style="margin-top:6px;line-height:1.4;white-space:pre-wrap;">${esc(m.body)}</p>
+    </div>`;
+  }).join("");
+}
+
+function renderTeacherInbox() {
+  const box = document.getElementById("teacherInboxList");
+  if (!box) return;
+  const tid = currentUser && currentUser.teacherId;
+  const list = (state.messages || []).filter(m =>
+    (m.toRole === "teacher" || m.toTeacherId) && Number(m.toTeacherId) === Number(tid)
+  );
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Chưa có thông báo từ quản trị viên</p>`;
+    return;
+  }
+  list.forEach(m => { m.read = true; });
+  save();
+  updateMsgBadge();
+  box.innerHTML = list.map(m => {
+    const d = m.createdAt ? new Date(m.createdAt) : null;
+    const ds = d ? d.toLocaleString("vi-VN") : "";
+    return `<div class="list-item" style="cursor:default;">
+      <p style="font-size:11px;color:#888;">${esc(ds)} · Từ: ${esc(m.fromName || "Quản trị viên")}</p>
+      <h4 style="margin-top:4px;">${esc(m.title)}</h4>
+      <p style="margin-top:6px;line-height:1.45;white-space:pre-wrap;">${esc(m.body)}</p>
+    </div>`;
+  }).join("");
+}
+
+function unreadForCurrentStudent() {
+  if (!currentUser || currentUser.role !== "student") return 0;
+  return (state.messages || []).filter(m => m.toStudentId === currentUser.studentId && !m.read).length;
+}
+
+function unreadForCurrentTeacher() {
+  if (!currentUser || currentUser.role !== "teacher" || isAdminUser()) return 0;
+  const tid = currentUser.teacherId;
+  return (state.messages || []).filter(m =>
+    Number(m.toTeacherId) === Number(tid) && !m.read
+  ).length;
+}
+
+function updateMsgBadge() {
+  const nStu = unreadForCurrentStudent();
+  const nTea = unreadForCurrentTeacher();
+  const showStu = nStu > 0;
+  ["msgDot","navMsgDot"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = showStu ? "block" : "none";
+  });
+  const bell = document.getElementById("btnBell");
+  if (bell) bell.classList.toggle("has-noti", nTea > 0 || (isAdminUser() && false));
+}
+
+function openMessages() {
+  if (!currentUser || currentUser.role !== "student") {
+    toast("Chỉ học sinh dùng Tin nhắn");
+    return;
+  }
+  showPage("messages");
+  renderInbox();
+}
+
+function renderInbox() {
+  const box = document.getElementById("inboxList");
+  if (!box) return;
+  const list = (state.messages || []).filter(m => m.toStudentId === currentUser.studentId);
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Chưa có tin nhắn</p>`;
+    return;
+  }
+  // đánh dấu đã đọc khi mở hộp thư
+  list.forEach(m => { m.read = true; });
+  save();
+  updateMsgBadge();
+  box.innerHTML = list.map(m => {
+    const d = m.createdAt ? new Date(m.createdAt) : null;
+    const ds = d ? d.toLocaleString("vi-VN") : "";
+    return `<div class="list-item" style="cursor:default;">
+      <p style="font-size:11px;color:#888;">${esc(ds)} · Từ: ${esc(m.fromName || "Nhà trường")}</p>
+      <h4 style="margin-top:4px;">${esc(m.title)}</h4>
+      <p style="margin-top:6px;line-height:1.45;white-space:pre-wrap;">${esc(m.body)}</p>
+    </div>`;
+  }).join("");
+}
+function openSchool() {
+  document.getElementById("schoolLevel").value = state.school.level;
+  document.getElementById("schoolName").value = state.school.name;
+  const canEdit = isAdminUser();
+  const sel = document.getElementById("schoolLevel");
+  const inp = document.getElementById("schoolName");
+  const btn = document.getElementById("btnSaveSchool");
+  if (sel) sel.disabled = !canEdit;
+  if (inp) inp.disabled = !canEdit;
+  if (btn) btn.style.display = canEdit ? "block" : "none";
+  showPage("school");
+}
+
+function openInfo() {
+  showPage("info");
+  renderInfoHub();
+}
+
+function renderInfoHub() {
+  const box = document.getElementById("infoHub");
+  if (!box) return;
+  const isStu = currentUser && currentUser.role === "student";
+  const nClass = (state.classes || []).length;
+  const nStu = (state.students || []).length;
+  const nTea = (state.teachers || []).length;
+  const schoolTitle = `Trường ${state.school.level} ${state.school.name}`;
+
+  const icoSchool = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>`;
+  const icoClass = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef6c00" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+  const icoStu = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7b1fa2" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`;
+  const icoTea = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c2185b" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+  const icoVer = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`;
+
+  let extra = "";
+  if (isStu) {
+    const st = state.students.find(s => s.id === currentUser.studentId);
+    extra = `
+      <div class="info-row">
+        <div class="info-ico" style="background:#f3e5f5;">${icoStu}</div>
+        <div class="info-txt">
+          <div class="info-lab">Học sinh</div>
+          <div class="info-val">${esc(st ? st.name : "—")}</div>
+          <div class="info-sub">Mã ${esc(st && st.code ? st.code : "—")} · ${esc(st ? (classLabel(st.classId) || "Chưa có lớp") : "")}</div>
+        </div>
+      </div>`;
+  } else {
+    const classNames = sortedClasses().slice(0, 8).map(c => c.name).join(", ");
+    extra = `
+      <div class="info-row">
+        <div class="info-ico" style="background:#fff3e0;">${icoClass}</div>
+        <div class="info-txt">
+          <div class="info-lab">Lớp học</div>
+          <div class="info-val">${nClass} lớp</div>
+          <div class="info-sub">${esc(classNames || "Chưa có lớp")}${nClass > 8 ? "…" : ""}</div>
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="info-ico" style="background:#f3e5f5;">${icoStu}</div>
+        <div class="info-txt">
+          <div class="info-lab">Học sinh</div>
+          <div class="info-val">${nStu} hồ sơ</div>
+          <div class="info-sub">Danh sách học sinh trong hệ thống</div>
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="info-ico" style="background:#fce4ec;">${icoTea}</div>
+        <div class="info-txt">
+          <div class="info-lab">Giáo viên</div>
+          <div class="info-val">${nTea} tài khoản</div>
+          <div class="info-sub">Quản trị viên & giáo viên bộ môn</div>
+        </div>
+      </div>`;
+  }
+
+  box.innerHTML = `
+    <div class="info-hero">
+      <div class="info-logo">${icoSchool}</div>
+      <div class="info-school-name">${esc(schoolTitle)}</div>
+      <div class="info-school-sub">Phần mềm quản lý nhà trường</div>
+    </div>
+    <div class="form-card" style="margin-top:4px;">
+      ${extra}
+      <div class="info-row" style="border-bottom:none;">
+        <div class="info-ico" style="background:#e8f0fe;">${icoVer}</div>
+        <div class="info-txt">
+          <div class="info-lab">Phiên bản</div>
+          <div class="info-val">v2.0</div>
+          <div class="info-sub">Cập nhật giao diện & phân quyền</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openHR() {
+  if (currentUser && currentUser.role === "student") { toast("Học sinh không dùng Nhân sự"); return; }
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được mở Nhân sự"); return; }
+  showPage("hr");
+  renderTeacherList();
+}
+
+function renderTeacherList() {
+  const box = document.getElementById("teacherList");
+  if (!box) return;
+  if (!state.teachers) state.teachers = [];
+  const list = [...state.teachers].sort((a,b) => vnSort(a.name||"", b.name||""));
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Chưa có tài khoản giáo viên</p>`;
+    return;
+  }
+  box.innerHTML = list.map(t => `
+    <div class="list-item" style="cursor:default;">
+      <div class="row">
+        <div onclick="viewTeacher(${t.id})" style="flex:1;cursor:pointer;">
+          <h4>${esc(t.name || "—")}</h4>
+          <p>TK: ${esc(t.username || "—")}${t.locked ? " · Đã khóa" : ""} · Xem / sửa</p>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteTeacher(${t.id})">Xóa</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function createTeacher() {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được tạo tài khoản"); return; }
+  if (!state.teachers) state.teachers = [];
+  const name = document.getElementById("newTeaName").value.trim();
+  const username = document.getElementById("newTeaUser").value.trim();
+  const password = document.getElementById("newTeaPass").value.trim();
+  const note = document.getElementById("newTeaNote").value.trim();
+  if (!name) { toast("Nhập họ tên giáo viên"); return; }
+  if (!username) { toast("Nhập số tài khoản"); return; }
+  if (!password) { toast("Nhập mật khẩu"); return; }
+  if (state.teachers.some(t => String(t.username).toLowerCase() === username.toLowerCase())) {
+    toast("Số tài khoản đã tồn tại");
+    return;
+  }
+  if (state.students.some(s => String(s.code).toLowerCase() === username.toLowerCase())) {
+    toast("Trùng mã học sinh — chọn tài khoản khác");
+    return;
+  }
+  const id = nextId(state.teachers);
+  state.teachers.push({ id, username, password, name, note, locked: false, subjects: [], classIds: [] });
+  save();
+  document.getElementById("newTeaName").value = "";
+  document.getElementById("newTeaUser").value = "";
+  document.getElementById("newTeaPass").value = "";
+  document.getElementById("newTeaNote").value = "";
+  toast("Đã tạo — giáo viên đăng nhập ngay bằng TK + MK");
+  renderTeacherList();
+}
+
+function viewTeacher(id) {
+  const t = state.teachers.find(x => x.id === id);
+  if (!t) return;
+  if (!Array.isArray(t.subjects)) t.subjects = [];
+  if (!Array.isArray(t.classIds)) t.classIds = [];
+  document.getElementById("hrMain").style.display = "none";
+  const d = document.getElementById("hrDetail");
+  d.style.display = "block";
+  const allSub = SCORE_SUBJECTS.concat(DC_SUBJECTS);
+  const subChips = allSub.map(name => {
+    const on = t.subjects.indexOf(name) >= 0;
+    return `<button type="button" class="subj-chip ${on ? "on" : ""}" onclick="toggleTeacherSubject(${t.id}, '${name.replace(/'/g, "\\'")}')">${esc(name)}</button>`;
+  }).join("");
+  const classChips = sortedClasses().map(c => {
+    const on = t.classIds.map(Number).indexOf(c.id) >= 0;
+    return `<button type="button" class="subj-chip ${on ? "on" : ""}" onclick="toggleTeacherClass(${t.id}, ${c.id})">${esc(c.name)} <small style="opacity:.7">${esc(c.year)}</small></button>`;
+  }).join("") || `<span style="font-size:12px;color:#888;">Chưa có lớp — tạo lớp trước</span>`;
+  const lockNote = (!t.subjects.length || !t.classIds.length)
+    ? "Sổ điểm khóa (thiếu môn hoặc lớp)"
+    : (t.subjects.length + " môn · " + t.classIds.length + " lớp");
+  d.innerHTML = `
+    <button type="button" class="btn btn-secondary" style="margin-bottom:8px;" onclick="backHRList()">← Danh sách giáo viên</button>
+    <div class="form-card">
+      <div class="profile-field"><div class="lbl">Họ và tên</div><div class="val">${esc(t.name || "—")}</div></div>
+      <div class="profile-field"><div class="lbl">Số tài khoản</div><div class="val">${esc(t.username || "—")}</div></div>
+      <div class="profile-field"><div class="lbl">Phân công</div><div class="val">${esc(lockNote)}</div></div>
+      <div class="profile-field"><div class="lbl">Ghi chú</div><div class="val">${esc(t.note || "—")}</div></div>
+    </div>
+    <div class="form-card">
+      <div class="assign-block">
+        <div class="ab-title">Môn được nhập điểm</div>
+        <div>${subChips}</div>
+        <div class="assign-actions">
+          <button type="button" class="btn btn-secondary" onclick="setAllSubjects(${t.id}, true)">Hết môn</button>
+          <button type="button" class="btn btn-secondary" onclick="setAllSubjects(${t.id}, false)">Bỏ môn</button>
+        </div>
+      </div>
+      <div class="assign-block" style="margin-bottom:0;">
+        <div class="ab-title">Lớp được nhập điểm</div>
+        <div>${classChips}</div>
+        <div class="assign-actions">
+          <button type="button" class="btn btn-secondary" onclick="setAllTeacherClasses(${t.id}, true)">Hết lớp</button>
+          <button type="button" class="btn btn-secondary" onclick="setAllTeacherClasses(${t.id}, false)">Bỏ lớp</button>
+        </div>
+      </div>
+      <p class="hint" style="margin:10px 0 0;">Chỉ nhập điểm tại <b>môn ∩ lớp</b> đã phân công.</p>
+    </div>
+    <div class="form-card">
+      <div class="form-group">
+        <label>Họ và tên</label>
+        <input type="text" id="editTeaName" value="${esc(t.name || "")}">
+      </div>
+      <div class="form-group">
+        <label>Mật khẩu đăng nhập</label>
+        <input type="text" id="editTeaPass" value="${esc(t.password || "")}">
+      </div>
+      <div class="form-group">
+        <label>Ghi chú</label>
+        <textarea id="editTeaNote">${esc(t.note || "")}</textarea>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;margin:8px 0 0;" onclick="saveTeacher(${t.id})">Lưu thay đổi</button>
+    </div>
+    <button type="button" class="btn ${t.locked ? "btn-primary" : "btn-secondary"}" onclick="toggleLockTeacher(${t.id})">${t.locked ? "Mở khóa tài khoản" : "Khóa tài khoản"}</button>
+    <button type="button" class="btn btn-danger" onclick="deleteTeacher(${t.id})">Xóa tài khoản</button>
+  `;
+}
+
+function toggleTeacherSubject(tid, name) {
+  const t = state.teachers.find(x => x.id === tid);
+  if (!t) return;
+  if (!Array.isArray(t.subjects)) t.subjects = [];
+  const i = t.subjects.indexOf(name);
+  if (i >= 0) t.subjects.splice(i, 1);
+  else t.subjects.push(name);
+  save();
+  viewTeacher(tid);
+  toast(t.subjects.length ? ("Đã phân công " + t.subjects.length + " môn") : "Đã bỏ hết — sổ điểm khóa");
+}
+
+function setAllSubjects(tid, on) {
+  const t = state.teachers.find(x => x.id === tid);
+  if (!t) return;
+  t.subjects = on ? SCORE_SUBJECTS.concat(DC_SUBJECTS).slice() : [];
+  save();
+  viewTeacher(tid);
+  toast(on ? "Đã chọn tất cả môn" : "Đã bỏ hết môn");
+}
+
+function toggleTeacherClass(tid, cid) {
+  const t = state.teachers.find(x => x.id === tid);
+  if (!t) return;
+  if (!Array.isArray(t.classIds)) t.classIds = [];
+  cid = Number(cid);
+  const i = t.classIds.map(Number).indexOf(cid);
+  if (i >= 0) t.classIds.splice(i, 1);
+  else t.classIds.push(cid);
+  save();
+  viewTeacher(tid);
+  toast(t.classIds.length ? ("Đã phân công " + t.classIds.length + " lớp") : "Chưa có lớp — sổ điểm khóa");
+}
+
+function setAllTeacherClasses(tid, on) {
+  const t = state.teachers.find(x => x.id === tid);
+  if (!t) return;
+  t.classIds = on ? (state.classes || []).map(c => c.id) : [];
+  save();
+  viewTeacher(tid);
+  toast(on ? "Đã chọn tất cả lớp" : "Đã bỏ hết lớp");
+}
+
+function backHRList() {
+  document.getElementById("hrDetail").style.display = "none";
+  document.getElementById("hrMain").style.display = "block";
+  renderTeacherList();
+}
+
+function saveTeacher(id) {
+  const t = state.teachers.find(x => x.id === id);
+  if (!t) return;
+  const name = document.getElementById("editTeaName").value.trim();
+  const pass = document.getElementById("editTeaPass").value.trim();
+  const note = document.getElementById("editTeaNote").value.trim();
+  if (!name) { toast("Tên không được trống"); return; }
+  if (!pass) { toast("Mật khẩu không được trống"); return; }
+  t.name = name;
+  t.password = pass;
+  t.note = note;
+  save();
+  toast("Đã lưu — đồng bộ đăng nhập ngay");
+  viewTeacher(id);
+}
+
+function toggleLockTeacher(id) {
+  const t = state.teachers.find(x => x.id === id);
+  if (!t) return;
+  t.locked = !t.locked;
+  save();
+  toast(t.locked ? "Đã khóa tài khoản" : "Đã mở khóa");
+  viewTeacher(id);
+}
+
+function deleteTeacher(id) {
+  const t = state.teachers.find(x => x.id === id);
+  if (!t) return;
+  if (String(t.username).toLowerCase() === TEACHER_USER.toLowerCase()) {
+    toast("Không xóa được tài khoản mặc định");
+    return;
+  }
+  const box = document.getElementById("hrDetail");
+  if (box && !box.dataset.confirmDel) {
+    box.dataset.confirmDel = "1";
+    const ban = document.createElement("div");
+    ban.className = "lock-banner";
+    ban.id = "delTeaBan";
+    ban.innerHTML = `Xác nhận xóa <b>${esc(t.name)}</b>? <button type="button" class="btn btn-danger btn-sm" style="margin-left:8px;" onclick="deleteTeacher(${id})">Xóa ngay</button>`;
+    box.insertBefore(ban, box.firstChild);
+    return;
+  }
+  state.teachers = state.teachers.filter(x => x.id !== id);
+  save();
+  toast("Đã xóa tài khoản");
+  backHRList();
+}
+
+function saveSchool() {
+  state.school.level = document.getElementById("schoolLevel").value;
+  state.school.name = document.getElementById("schoolName").value.trim() || "Chưa đặt tên";
+  save(); toast("Đã lưu trường"); goHome();
+}
+
+/* Modal */
+let modalAllOptions = [];
+let modalSearchable = false;
+
+function openModal(title, options, opts) {
+  opts = opts || {};
+  modalAllOptions = options || [];
+  modalSearchable = !!opts.searchable;
+  document.getElementById("modalTitle").textContent = title;
+  const wrap = document.getElementById("modalSearchWrap");
+  const inp = document.getElementById("modalSearch");
+  if (wrap && inp) {
+    wrap.style.display = modalSearchable ? "block" : "none";
+    inp.value = "";
+    if (modalSearchable) {
+      setTimeout(() => { try { inp.focus(); } catch(_){} }, 80);
+      inp.oninput = () => renderModalOptions(filterModalOptions(inp.value));
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const filtered = filterModalOptions(inp.value);
+          renderModalOptions(filtered);
+          if (filtered.length === 1) {
+            closeModal();
+            modalCtx && modalCtx(filtered[0].value);
+          } else if (filtered.length > 1) {
+            // highlight first
+            const first = document.querySelector("#modalOptions .modal-opt");
+            if (first) first.classList.add("hl");
+          } else {
+            toast("Không tìm thấy");
+          }
+        }
+      };
+    }
+  }
+  renderModalOptions(modalAllOptions);
+  document.getElementById("modal").classList.add("show");
+}
+
+function filterModalOptions(q) {
+  q = (q || "").trim().toLowerCase();
+  if (!q) return modalAllOptions;
+  return modalAllOptions.filter(o =>
+    String(o.label || "").toLowerCase().includes(q) ||
+    String(o.sub || "").toLowerCase().includes(q)
+  );
+}
+
+function renderModalOptions(options) {
+  const box = document.getElementById("modalOptions");
+  if (!options.length) {
+    box.innerHTML = `<p class="hint" style="padding:16px;">Không có kết quả</p>`;
+    return;
+  }
+  box.innerHTML = options.map(o =>
+    `<button type="button" class="modal-opt" data-v="${o.value}">
+      <span>${esc(o.label)}${o.sub ? ` <small style="color:#999">${esc(o.sub)}</small>` : ""}</span>
+      ${o.selected ? '<span class="check">✓</span>' : ""}
+    </button>`
+  ).join("");
+  box.querySelectorAll(".modal-opt").forEach(btn => {
+    btn.onclick = () => { closeModal(); modalCtx && modalCtx(btn.dataset.v); };
+  });
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("show");
+  const inp = document.getElementById("modalSearch");
+  if (inp) { inp.value = ""; inp.oninput = null; inp.onkeydown = null; }
+}
+
+function sortedStudents() {
+  return [...state.students].sort((a,b) => vnSort(a.name,b.name));
+}
+
+/** Sắp lớp: 6.1 < 6.8 < 6.15 < 7.1 < 8.11 … */
+function classNameParts(name) {
+  const s = String(name || "").trim();
+  const m = s.match(/(\d+)\s*[.\-_/]\s*(\d+)/);
+  if (m) return { major: parseInt(m[1], 10), minor: parseInt(m[2], 10), raw: s };
+  const n = parseInt(s, 10);
+  if (!isNaN(n)) return { major: n, minor: 0, raw: s };
+  return { major: 9999, minor: 9999, raw: s };
+}
+function classSort(a, b) {
+  const ya = String(a.year || "");
+  const yb = String(b.year || "");
+  if (ya !== yb) return ya.localeCompare(yb, "vi");
+  const pa = classNameParts(a.name);
+  const pb = classNameParts(b.name);
+  if (pa.major !== pb.major) return pa.major - pb.major;
+  if (pa.minor !== pb.minor) return pa.minor - pb.minor;
+  return pa.raw.localeCompare(pb.raw, "vi");
+}
+function sortedClasses() {
+  return [...(state.classes || [])].sort(classSort);
+}
+
+function pickStudent(ctx) {
+  const list = sortedStudents();
+  modalCtx = (v) => {
+    const id = Number(v);
+    const st = state.students.find(s => s.id === id);
+    if (!st) return;
+    if (ctx === "sd") {
+      sd.studentId = id; sd.classId = st.classId;
+      updateSdUI(); tryShowClassEntry();
+    } else {
+      kq.studentId = id; kq.classId = st.classId; kq.shown = false;
+      updateKqUI();
+      const box = document.getElementById("kqhtResult");
+      if (box && !(currentUser && currentUser.role === "student")) {
+        box.style.display = "none"; box.innerHTML = "";
+      }
+    }
+  };
+  openModal("Chọn học sinh", list.map(s => ({
+    value: String(s.id),
+    label: s.name,
+    sub: (s.code ? s.code + " · " : "") + (classLabel(s.classId) || "Chưa có lớp"),
+    selected: (ctx==="sd"?sd.studentId:kq.studentId) === s.id
+  })), { searchable: true });
+}
+
+function pickClass(ctx) {
+  modalCtx = (v) => {
+    const id = Number(v);
+    if (ctx === "sd") {
+      if (teacherClassIds().indexOf(id) < 0) {
+        toast("Lớp này chưa được phân công cho bạn");
+        return;
+      }
+      sd.classId = id;
+      updateSdUI();
+      tryShowClassEntry();
+    } else {
+      kq.classId = id;
+      kq.shown = false;
+      updateKqUI();
+      const box = document.getElementById("kqhtResult");
+      if (box && !(currentUser && currentUser.role === "student")) {
+        box.style.display = "none";
+        box.innerHTML = "";
+      }
+    }
+  };
+  if (ctx === "sd") {
+    const list = allowedClasses();
+    if (!list.length) {
+      toast("Chưa được phân công lớp — vào Nhân sự để phân công");
+      return;
+    }
+    openModal("Chọn lớp (được phân công)", list.map(c => ({
+      value: String(c.id),
+      label: `${c.name} (${c.year})`,
+      selected: sd.classId === c.id
+    })));
+    return;
+  }
+  openModal("Chọn lớp", sortedClasses().map(c => ({
+    value: String(c.id),
+    label: `${c.name} (${c.year})`,
+    selected: kq.classId === c.id
+  })));
+}
+
+function pickSemester(ctx) {
+  modalCtx = (v) => {
+    if (ctx === "sd") { sd.semester = v; updateSdUI(); tryShowClassEntry(); }
+    else {
+      kq.semester = v;
+      const isStu = currentUser && currentUser.role === "student";
+      if (isStu) {
+        if (kq.studentId) {
+          if (!kq.classId) {
+            const st = state.students.find(s => s.id === kq.studentId);
+            if (st) kq.classId = st.classId;
+          }
+          kq.shown = true;
+          updateKqUI();
+          renderKQHT();
+        } else {
+          updateKqUI();
+        }
+      } else {
+        // Giáo viên: đổi học kỳ không tự hiện bảng — phải bấm Xác nhận
+        kq.shown = false;
+        updateKqUI();
+        const box = document.getElementById("kqhtResult");
+        if (box) { box.style.display = "none"; box.innerHTML = ""; }
+      }
+    }
+  };
+  openModal("Chọn học kỳ", SEMESTERS.map(s => ({
+    value: s, label: s,
+    selected: (ctx==="sd"?sd.semester:kq.semester) === s
+  })));
+}
+
+function pickSubject() {
+  if (!canEnterGrades()) {
+    toast("Chưa được phân công môn — sổ điểm đang khóa");
+    return;
+  }
+  const allowed = teacherSubjects();
+  const all = [
+    ...SCORE_SUBJECTS.filter(n => allowed.indexOf(n) >= 0).map(n => ({ value:n, label:n, sub:"Điểm số" })),
+    ...DC_SUBJECTS.filter(n => allowed.indexOf(n) >= 0).map(n => ({ value:n, label:n, sub:"Đ/CĐ" }))
+  ];
+  if (!all.length) {
+    toast("Chưa được phân công môn nào");
+    return;
+  }
+  modalCtx = (v) => { sd.subject = v; updateSdUI(); tryShowClassEntry(); };
+  openModal("Chọn môn học", all.map(s => ({
+    ...s, selected: sd.subject === s.value
+  })));
+}
+
+function updateSdUI() {
+  const cl = state.classes.find(c => c.id === sd.classId);
+  const elCls = document.getElementById("sdClass");
+  const elSem = document.getElementById("sdSemester");
+  const elSub = document.getElementById("sdSubject");
+  if (elCls) elCls.textContent = cl ? `${cl.name}` : "Chọn";
+  if (elSem) elSem.textContent = sd.semester || "Chọn";
+  if (elSub) elSub.textContent = sd.subject || "Chọn";
+}
+
+function scoreCellClass(val, kind) {
+  const n = parseFloat(String(val == null ? "" : val).replace(",", "."));
+  let c = "cell";
+  if (kind) c += " " + kind;
+  if (!isNaN(n) && n < 5) c += " low";
+  return c;
+}
+
+function tryShowClassEntry() {
+  const box = document.getElementById("classEntryBox");
+  const hint = document.getElementById("sdHint");
+  if (!box) return;
+  if (!canEnterGrades()) {
+    box.style.display = "none";
+    if (hint) {
+      hint.style.display = "block";
+      hint.textContent = "Không thể nhập điểm — cần phân công môn và lớp trong Nhân sự.";
+    }
+    return;
+  }
+  if (sd.subject && teacherSubjects().indexOf(sd.subject) < 0) {
+    sd.subject = null;
+  }
+  if (sd.classId && teacherClassIds().indexOf(Number(sd.classId)) < 0) {
+    sd.classId = null;
+  }
+  updateSdUI();
+  const ready = sd.classId && sd.semester && sd.subject;
+  if (!ready) {
+    box.style.display = "none";
+    if (hint) {
+      hint.style.display = "block";
+      hint.textContent = "Chọn lớp · học kỳ · môn để nhập điểm cả lớp.";
+    }
+    return;
+  }
+  if (hint) hint.style.display = "none";
+  renderClassEntry();
+}
+
+function renderClassEntry() {
+  const box = document.getElementById("classEntryBox");
+  if (!box || !sd.classId || !sd.semester || !sd.subject) return;
+  const cl = state.classes.find(c => c.id === sd.classId);
+  const isYear = sd.semester === "Cả năm";
+  const isDc = DC_SUBJECTS.includes(sd.subject);
+  const type = isDc ? "dc" : "score";
+  const kb = isDc ? 'inputmode="text" autocomplete="off" placeholder="Đ/CĐ"' : 'inputmode="decimal"';
+  const students = sortedStudents().filter(s => s.classId === sd.classId);
+  box.style.display = "block";
+
+  let head;
+  if (isYear) {
+    head = `<tr>
+      <th>STT</th><th>Họ và tên</th>
+      <th>HK1</th><th>HK2</th><th>TBM</th><th>Nhận xét</th>
+    </tr>`;
+  } else {
+    head = `<tr>
+      <th rowspan="2">STT</th>
+      <th rowspan="2">Họ và tên</th>
+      <th colspan="5" class="group">ĐGtx</th>
+      <th rowspan="2">ĐGgk</th>
+      <th rowspan="2">ĐGck</th>
+      <th rowspan="2">ĐTBhk</th>
+      <th rowspan="2">Nhận xét</th>
+    </tr>
+    <tr>
+      <th>TX1</th><th>TX2</th><th>TX3</th><th>TX4</th><th>TX5</th>
+    </tr>`;
+  }
+
+  const rows = students.map((st, i) => {
+    const bag = scoreBag(st, sd.semester);
+    if (!bag[sd.subject]) bag[sd.subject] = emptyScore(type);
+    const sc = bag[sd.subject];
+    if (!Array.isArray(sc.tx)) sc.tx = ["", "", "", "", ""];
+    while (sc.tx.length < 5) sc.tx.push("");
+    const sid = st.id;
+    if (isYear) {
+      return `<tr data-sid="${sid}">
+        <td>${i + 1}</td>
+        <td class="name">${esc(st.name)}</td>
+        <td><input class="${scoreCellClass(sc.gk)}" data-f="gk" value="${esc(sc.gk || "")}" ${kb}></td>
+        <td><input class="${scoreCellClass(sc.ck, "ck")}" data-f="ck" value="${esc(sc.ck || "")}" ${kb}></td>
+        <td><input class="${scoreCellClass(sc.tbm, "tbm")}" data-f="tbm" value="${esc(sc.tbm || "")}" ${kb}></td>
+        <td class="nx"><input class="nx-inp" data-f="comment" value="${esc(sc.comment || "")}" placeholder=""></td>
+      </tr>`;
+    }
+    const txInps = [0,1,2,3,4].map(ti =>
+      `<td><input class="${scoreCellClass(sc.tx[ti])}" data-f="tx${ti}" value="${esc(sc.tx[ti] || "")}" ${kb}></td>`
+    ).join("");
+    return `<tr data-sid="${sid}">
+      <td>${i + 1}</td>
+      <td class="name">${esc(st.name)}</td>
+      ${txInps}
+      <td><input class="${scoreCellClass(sc.gk, "gk")}" data-f="gk" value="${esc(sc.gk || "")}" ${kb}></td>
+      <td><input class="${scoreCellClass(sc.ck, "ck")}" data-f="ck" value="${esc(sc.ck || "")}" ${kb}></td>
+      <td><input class="${scoreCellClass(sc.tbm, "tbm")}" data-f="tbm" value="${esc(sc.tbm || "")}" ${kb}></td>
+      <td class="nx"><input class="nx-inp" data-f="comment" value="${esc(sc.comment || "")}" placeholder=""></td>
+    </tr>`;
+  }).join("");
+
+  box.innerHTML = `
+    <div class="class-entry-title">${esc(sd.subject)} · ${esc(sd.semester)} · Lớp ${esc(cl ? cl.name : "")}${cl ? " (" + esc(cl.year) + ")" : ""}</div>
+    <div class="class-table-wrap">
+      <table class="class-table" id="classEntryTable">
+        <thead>${head}</thead>
+        <tbody>
+          ${rows || `<tr><td colspan="12">Chưa có học sinh trong lớp</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:6px;">Vuốt ngang xem đủ cột · Nhập xong tự lưu · Ô trống không hiện dấu gạch</p>
+  `;
+
+  box.querySelectorAll("tbody input").forEach(inp => {
+    const applyLow = () => {
+      if (inp.classList.contains("nx-inp")) return;
+      const n = parseFloat(String(inp.value).replace(",", "."));
+      if (!isNaN(n) && n < 5) inp.classList.add("low");
+      else inp.classList.remove("low");
+    };
+    inp.addEventListener("input", () => {
+      applyLow();
+      const tr = inp.closest("tr");
+      if (!tr) return;
+      const sid = Number(tr.getAttribute("data-sid"));
+      const stu = state.students.find(s => s.id === sid);
+      if (!stu) return;
+      const bag = scoreBag(stu, sd.semester);
+      const type = DC_SUBJECTS.includes(sd.subject) ? "dc" : "score";
+      if (!bag[sd.subject]) bag[sd.subject] = emptyScore(type);
+      const sc = bag[sd.subject];
+      if (!Array.isArray(sc.tx)) sc.tx = ["", "", "", "", ""];
+      const f = inp.getAttribute("data-f");
+      const v = inp.value.trim();
+      if (f && f.startsWith("tx")) {
+        const i = Number(f.slice(2));
+        sc.tx[i] = v;
+      } else if (f === "gk") sc.gk = v;
+      else if (f === "ck") sc.ck = v;
+      else if (f === "tbm") sc.tbm = v;
+      else if (f === "comment") sc.comment = v;
+      save();
+    });
+    inp.addEventListener("focus", () => inp.select());
+  });
+}
+
+function saveScore() {
+  save();
+  toast("Đã lưu điểm");
+}
+
+/* KQHT */
+function updateKqUI() {
+  const st = state.students.find(s => s.id === kq.studentId);
+  const cl = state.classes.find(c => c.id === kq.classId);
+  const elStu = document.getElementById("kqStudent");
+  const elCls = document.getElementById("kqClass");
+  const elSem = document.getElementById("kqSemester");
+  if (elStu) elStu.textContent = st ? st.name : "— Chọn học sinh —";
+  if (elCls) elCls.textContent = cl ? `${cl.name} (${cl.year})` : "— Chọn lớp —";
+  if (elSem) elSem.textContent = kq.semester || "— Chọn học kỳ —";
+  const isStu = currentUser && currentUser.role === "student";
+  if (!kq.shown && !isStu) {
+    const box = document.getElementById("kqhtResult");
+    if (box) box.style.display = "none";
+  }
+}
+
+function confirmKQHT() {
+  if (!kq.studentId || !kq.semester) {
+    toast("Chọn đủ học sinh và học kỳ");
+    return;
+  }
+  // Lớp tự lấy từ hồ sơ nếu chưa chọn
+  if (!kq.classId) {
+    const st = state.students.find(s => s.id === kq.studentId);
+    if (st) kq.classId = st.classId;
+  }
+  kq.shown = true;
+  renderKQHT();
+}
+
+function renderKQHT() {
+  const st = state.students.find(s => s.id === kq.studentId);
+  const cl = state.classes.find(c => c.id === kq.classId);
+  const box = document.getElementById("kqhtResult");
+  box.style.display = "block";
+  if (!st) { box.innerHTML = `<p class="hint">Không tìm thấy học sinh</p>`; return; }
+
+  const isYear = kq.semester === "Cả năm";
+  const isTeacher = currentUser && currentUser.role === "teacher";
+  let html = `
+    <div class="student-banner">
+      <div class="av">
+        <svg class="ico" style="width:22px;height:22px;color:#1a73e8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      </div>
+      <div>
+        <small>Học sinh lớp ${cl ? esc(cl.name) + " (" + esc(cl.year) + ")" : ""}</small>
+        <strong>${esc(st.name)}</strong>
+      </div>
+    </div>`;
+  if (isTeacher) {
+    html += `<div class="grade-meta">${esc(kq.semester || "")}${st.code ? " · Mã " + esc(st.code) : ""} · Trường ${esc(state.school.level)} ${esc(state.school.name)}</div>`;
+  }
+
+  if (isYear) {
+    html += `<div class="section-label">Đánh giá bằng nhận xét kết hợp điểm số</div>`;
+    html += yearTable(st, SCORE_SUBJECTS, "score");
+    html += `<div class="section-label">Đánh giá bằng nhận xét</div>`;
+    html += yearTable(st, DC_SUBJECTS, "dc");
+  } else {
+    html += `<div class="section-label">Đánh giá bằng nhận xét kết hợp điểm số</div>`;
+    html += semesterTable(st, kq.semester, SCORE_SUBJECTS, "score");
+    html += `<div class="section-label">Đánh giá bằng Đ/CĐ</div>`;
+    html += semesterTable(st, kq.semester, DC_SUBJECTS, "dc");
+  }
+
+  box.innerHTML = html;
+}
+
+function semesterTable(st, sem, subjects, type) {
+  const bag = scoreBag(st, sem);
+  let rows = subjects.map(name => {
+    const s = bag[name] || emptyScore(type);
+    const txList = (s.tx || []).filter(v => v && String(v).trim());
+    const dgHtml = type === "dc"
+      ? esc(txList.join(" "))
+      : txList.map(p => markHtml(p)).join(" ");
+    const tbm = calcTbm(s);
+    let tr = `<tr>
+      <td>${esc(name)}</td>
+      <td class="col-dgtx">${dgHtml}</td>
+      <td>${markHtml(s.gk,"gk")}</td>
+      <td>${markHtml(s.ck,"ck")}</td>
+      <td>${markHtml(tbm,"tbm")}</td>
+    </tr>`;
+    if (s.comment && s.comment.trim()) {
+      tr += `<tr class="comment-row"><td colspan="5">Nhận xét: ${esc(s.comment)}</td></tr>`;
+    }
+    return tr;
+  }).join("");
+  return `<div class="grade-wrap"><table class="grade-table">
+    <thead><tr>
+      <th class="col-mon">Môn học</th>
+      <th class="col-dgtx">ĐGTX</th>
+      <th>GK</th><th>CK</th><th>TBM</th>
+    </tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function yearTable(st, subjects, type) {
+  // Cả năm: columns Môn | HK1 | HK2 | TBM
+  // Prefer dedicated "Cả năm" bag; else pull TBM from HK1/HK2
+  const yearBag = scoreBag(st, "Cả năm");
+  const hk1Bag = scoreBag(st, "Học kỳ 1");
+  const hk2Bag = scoreBag(st, "Học kỳ 2");
+  let rows = subjects.map(name => {
+    const y = yearBag[name];
+    const h1 = hk1Bag[name];
+    const h2 = hk2Bag[name];
+    // For year entry: stored as gk=HK1, ck=HK2, tbm=TBM
+    let v1 = y ? (y.gk || "") : (h1 ? calcTbm(h1) : "");
+    let v2 = y ? (y.ck || "") : (h2 ? calcTbm(h2) : "");
+    // Chỉ lấy TBM đã nhập — không tự trung bình HK1/HK2
+    let vt = y ? (y.tbm || "") : "";
+    let tr = `<tr>
+      <td>${name}</td>
+      <td>${markHtml(v1, type==="score"?"tbm":undefined)}</td>
+      <td>${markHtml(v2, type==="score"?"tbm":undefined)}</td>
+      <td>${markHtml(vt,"tbm")}</td>
+    </tr>`;
+    const cmt = y && y.comment ? y.comment : "";
+    if (cmt.trim()) tr += `<tr class="comment-row"><td colspan="4">Nhận xét: ${esc(cmt)}</td></tr>`;
+    return tr;
+  }).join("");
+  return `<div class="grade-wrap"><table class="grade-table">
+    <thead><tr><th style="width:40%">Môn học</th><th>HK1</th><th>HK2</th><th>TBM</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+/* Class */
+function renderClassList() {
+  const box = document.getElementById("classList");
+  if (!state.classes.length) {
+    box.innerHTML = `<p class="hint">Chưa có lớp nào</p>`;
+    return;
+  }
+  const pending = box.dataset.confirmDel ? Number(box.dataset.confirmDel) : null;
+  box.innerHTML = sortedClasses().map(c => {
+    const n = state.students.filter(s => s.classId === c.id).length;
+    const delLabel = pending === c.id ? "Xác nhận xóa" : "Xóa";
+    const delBtn = isAdminUser()
+      ? `<button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteClass(${c.id})">${delLabel}</button>`
+      : "";
+    return `<div class="list-item" style="cursor:default;">
+      <div class="row">
+        <div onclick="viewClass(${c.id})" style="flex:1;cursor:pointer;">
+          <h4>Lớp ${c.name}</h4>
+          <p>Năm học ${c.year} · ${n} học sinh · Xem danh sách</p>
+        </div>
+        ${delBtn}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function viewClass(id) {
+  const c = state.classes.find(x => x.id === id);
+  if (!c) return;
+  const members = state.students.filter(s => s.classId === id).sort((a,b)=>vnSort(a.name,b.name));
+  document.getElementById("classMain").style.display = "none";
+  const d = document.getElementById("classDetail");
+  d.style.display = "block";
+  d.innerHTML = `
+    <button type="button" class="btn btn-secondary" style="margin-bottom:8px;" onclick="backClassList()">← Danh sách lớp</button>
+    <div class="form-card">
+      <h3 style="font-size:17px;">Lớp ${c.name}</h3>
+      <p style="color:var(--text2);font-size:13px;margin-top:4px;">Năm học ${c.year}</p>
+    </div>
+    <div style="padding:8px 16px 0;font-size:14px;font-weight:600;">Học sinh (${members.length})</div>
+    ${members.length ? members.map(s => `
+      <button type="button" class="list-item" onclick="viewStudent(${s.id})">
+        <h4>${s.name}</h4>
+        <p>Mã: ${s.code || "—"}</p>
+      </button>`).join("") : `<p class="hint">Lớp chưa có học sinh.</p>`}
+  `;
+}
+
+function backClassList() {
+  document.getElementById("classDetail").style.display = "none";
+  document.getElementById("classMain").style.display = "block";
+  renderClassList();
+}
+
+function createClass() {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được tạo lớp"); return; }
+  const name = document.getElementById("newClassName").value.trim();
+  const year = document.getElementById("newClassYear").value.trim() || "2026-2027";
+  if (!name) { toast("Nhập tên lớp"); return; }
+  const id = nextId(state.classes);
+  state.classes.push({ id, name, year });
+  (state.teachers || []).forEach(t => {
+    if (String(t.username).toLowerCase() === TEACHER_USER.toLowerCase()) {
+      if (!Array.isArray(t.classIds)) t.classIds = [];
+      if (t.classIds.map(Number).indexOf(id) < 0) t.classIds.push(id);
+    }
+  });
+  save();
+  document.getElementById("newClassName").value = "";
+  toast("Đã tạo lớp");
+  renderClassList();
+}
+
+function deleteClass(id) {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được xóa lớp"); return; }
+  const idNum = Number(id);
+  const c = state.classes.find(x => x.id === idNum);
+  if (!c) return;
+  // Xác nhận trong app (tránh confirm() bị chặn)
+  const list = document.getElementById("classList");
+  if (list && !list.dataset.confirmDel) {
+    list.dataset.confirmDel = String(idNum);
+    renderClassList();
+    toast("Bấm Xóa lần nữa để xác nhận");
+    return;
+  }
+  if (list && list.dataset.confirmDel !== String(idNum)) {
+    list.dataset.confirmDel = String(idNum);
+    renderClassList();
+    return;
+  }
+  state.classes = state.classes.filter(x => x.id !== idNum);
+  state.students.forEach(s => { if (s.classId === idNum) s.classId = 0; });
+  if (list) delete list.dataset.confirmDel;
+  save();
+  toast("Đã xóa lớp");
+  renderClassList();
+}
+
+/* Student profiles */
+function fillClassSelect() {
+  const hid = document.getElementById("newStuClass");
+  const lab = document.getElementById("newStuClassLabel");
+  if (!hid || !lab) return;
+  if (!state.classes.length) {
+    hid.value = "";
+    lab.textContent = "— Chưa có lớp —";
+    return;
+  }
+  // giữ lựa chọn cũ nếu còn; không thì chọn lớp đầu
+  let id = Number(hid.value);
+  if (!state.classes.some(c => c.id === id)) id = state.classes[0].id;
+  hid.value = String(id);
+  const cl = state.classes.find(c => c.id === id);
+  lab.textContent = cl ? `${cl.name} (${cl.year})` : "— Chọn lớp —";
+}
+
+function pickNewStuClass() {
+  if (!state.classes.length) { toast("Chưa có lớp — tạo lớp trước"); return; }
+  modalCtx = (v) => {
+    const id = Number(v);
+    const hid = document.getElementById("newStuClass");
+    const lab = document.getElementById("newStuClassLabel");
+    if (hid) hid.value = String(id);
+    const cl = state.classes.find(c => c.id === id);
+    if (lab) lab.textContent = cl ? `${cl.name} (${cl.year})` : "— Chọn lớp —";
+  };
+  const cur = Number(document.getElementById("newStuClass").value);
+  openModal("Chọn lớp", sortedClasses().map(c => ({
+    value: String(c.id),
+    label: `${c.name} (${c.year})`,
+    selected: c.id === cur
+  })));
+}
+
+function renderStudentList() {
+  const box = document.getElementById("studentList");
+  const list = sortedStudents();
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Chưa có học sinh</p>`;
+    return;
+  }
+  box.innerHTML = list.map(s => `
+    <button type="button" class="list-item" onclick="viewStudent(${s.id})">
+      <h4>${s.name}</h4>
+      <p>Mã: ${s.code || "—"} · ${classLabel(s.classId) || "Chưa có lớp"}</p>
+    </button>
+  `).join("");
+}
+
+function createStudent() {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được tạo hồ sơ"); return; }
+  const code = document.getElementById("newStuCode").value.trim();
+  const password = document.getElementById("newStuPass").value.trim();
+  const name = document.getElementById("newStuName").value.trim();
+  const classId = Number(document.getElementById("newStuClass").value);
+  const note = document.getElementById("newStuNote").value.trim();
+  if (!name) { toast("Nhập họ tên"); return; }
+  if (!classId) { toast("Tạo lớp trước"); return; }
+  if (!code) { toast("Nhập mã học sinh (dùng đăng nhập)"); return; }
+  if (!password) { toast("Nhập mật khẩu cho học sinh"); return; }
+  if (state.students.some(s => String(s.code).toLowerCase() === code.toLowerCase())) {
+    toast("Mã học sinh đã tồn tại");
+    return;
+  }
+  const id = nextId(state.students);
+  state.students.push({
+    id,
+    code,
+    password,
+    name, classId, note, scores: {}
+  });
+  save();
+  document.getElementById("newStuCode").value = "";
+  document.getElementById("newStuPass").value = "";
+  document.getElementById("newStuName").value = "";
+  document.getElementById("newStuNote").value = "";
+  toast("Đã tạo hồ sơ — học sinh đăng nhập bằng mã + mật khẩu ngay");
+  renderStudentList();
+}
+
+function viewStudent(id) {
+  const s = state.students.find(x => x.id === id);
+  if (!s) return;
+  if (page !== "student") showPage("student");
+  document.getElementById("studentMain").style.display = "none";
+  const d = document.getElementById("studentDetail");
+  d.style.display = "block";
+  const admin = isAdminUser();
+  d.innerHTML = `
+    <button type="button" class="btn btn-secondary" style="margin-bottom:8px;" onclick="backStudentList()">← Danh sách hồ sơ</button>
+    <div class="form-card">
+      <div class="profile-field"><div class="lbl">Mã học sinh (tài khoản)</div><div class="val">${esc(s.code || "—")}</div></div>
+      <div class="profile-field"><div class="lbl">Họ và tên</div><div class="val">${esc(s.name)}</div></div>
+      <div class="profile-field"><div class="lbl">Lớp</div><div class="val">${esc(classLabel(s.classId) || "Chưa có lớp")}</div></div>
+      <div class="profile-field"><div class="lbl">Ghi chú</div><div class="val">${esc(s.note || "—")}</div></div>
+    </div>
+    ${admin ? `
+    <div class="form-card">
+      <div class="form-group">
+        <label>Mật khẩu đăng nhập học sinh</label>
+        <input type="text" id="editPass" value="${esc(s.password || "")}" placeholder="Mật khẩu">
+      </div>
+      <div class="form-group">
+        <label>Sửa ghi chú</label>
+        <textarea id="editNote">${esc(s.note || "")}</textarea>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;margin:8px 0 0;" onclick="saveNote(${s.id})">Lưu thay đổi</button>
+    </div>
+    <div id="delStuBox" style="margin:10px 16px 0;">
+      <button type="button" class="btn btn-danger" style="width:100%;margin:0;" onclick="askDeleteStudent(${s.id})">Xóa hồ sơ</button>
+    </div>` : `<p class="hint">Chỉ xem hồ sơ — liên hệ quản trị viên để chỉnh sửa.</p>`}
+    <button type="button" class="btn btn-primary" onclick="enterScoreFor(${s.id})">Nhập điểm cho học sinh này</button>
+  `;
+}
+
+function askDeleteStudent(id) {
+  const box = document.getElementById("delStuBox");
+  if (!box) return;
+  box.innerHTML = `
+    <div style="background:#ffebee;border-radius:12px;padding:12px;margin-bottom:8px;font-size:13px;color:#c62828;">
+      Xác nhận xóa hồ sơ này? Không hoàn tác được.
+    </div>
+    <button type="button" class="btn btn-danger" style="width:100%;margin:0 0 8px;" onclick="deleteStudent(${id})">Có, xóa hồ sơ</button>
+    <button type="button" class="btn btn-secondary" style="width:100%;margin:0;" onclick="viewStudent(${id})">Hủy</button>
+  `;
+}
+
+function backStudentList() {
+  document.getElementById("studentDetail").style.display = "none";
+  document.getElementById("studentMain").style.display = "block";
+  renderStudentList();
+}
+
+function saveNote(id) {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được sửa hồ sơ"); return; }
+  const s = state.students.find(x => x.id === id);
+  if (!s) return;
+  const pass = document.getElementById("editPass");
+  if (pass) {
+    const p = pass.value.trim();
+    if (!p) { toast("Mật khẩu không được để trống"); return; }
+    s.password = p;
+  }
+  s.note = document.getElementById("editNote").value.trim();
+  save();
+  toast("Đã lưu — học sinh đăng nhập bằng mã + mật khẩu mới ngay");
+  viewStudent(id);
+}
+
+function enterScoreFor(id) {
+  const s = state.students.find(x => x.id === id);
+  if (!s) return;
+  sd.studentId = id;
+  sd.classId = s.classId;
+  openSoDiem();
+}
+
+function deleteStudent(id) {
+  if (!isAdminUser()) { toast("Chỉ quản trị viên được xóa hồ sơ"); return; }
+  const idNum = Number(id);
+  const before = state.students.length;
+  state.students = state.students.filter(s => s.id !== idNum);
+  if (state.students.length === before) {
+    toast("Không tìm thấy hồ sơ để xóa");
+    return;
+  }
+  // Nếu đang xem KQ của học sinh này thì xóa lựa chọn
+  if (kq.studentId === idNum) {
+    kq.studentId = null;
+    kq.classId = null;
+    kq.shown = false;
+  }
+  if (sd.studentId === idNum) {
+    sd.studentId = null;
+    sd.classId = null;
+  }
+  save();
+  toast("Đã xóa hồ sơ");
+  backStudentList();
+}
+
+// init
+try {
+  const form = document.getElementById("loginForm");
+  if (form) form.addEventListener("submit", function(e) {
+    e.preventDefault();
+    doLogin();
+  });
+  const btn = document.getElementById("btnLogin");
+  if (btn) btn.addEventListener("click", function(e) {
+    e.preventDefault();
+    doLogin();
+  });
+  currentUser = loadSession();
+  if (currentUser) {
+    if (currentUser.role === "student") {
+      const st = state.students.find(s => s.id === currentUser.studentId);
+      if (!st) { currentUser = null; saveSession(null); }
+    }
+    if (currentUser && currentUser.role === "teacher" && currentUser.teacherId) {
+      const t = (state.teachers || []).find(x => x.id === currentUser.teacherId);
+      if (t && t.locked) { currentUser = null; saveSession(null); }
+    }
+  }
+  if (currentUser) enterApp();
+  else {
+    document.getElementById("loginScreen").classList.remove("hide");
+    document.getElementById("appRoot").classList.add("hide");
+  }
+  // Delay khi mở app / chuyển trang — không delay Quay lại, chọn danh sách, nhập điểm
+  [
+    "openSoDiem","openKQHT","openClass","openStudent",
+    "openNoti","openHR","openMessages","openSchool","openInfo","confirmKQHT",
+    "viewStudent","viewClass","viewTeacher"
+  ].forEach(function(name) {
+    if (typeof window[name] === "function" && !window[name]._delayed) {
+      const orig = window[name];
+      const wrapped = withDelay(orig);
+      wrapped._delayed = true;
+      window[name] = wrapped;
+    }
+  });
+} catch (e) {
+  console.error(e);
+  try { showLoginErr("Lỗi khởi tạo: " + e.message); } catch (_) {}
+}
+</script>
+</body>
+</html>
