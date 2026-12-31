@@ -11284,5 +11284,101 @@ window.addEventListener("unhandledrejection", function(e) {
   try { if (typeof clearBusyNow === "function") clearBusyNow(); } catch (_) {}
 });
 </script>
+<!-- BẮT ĐẦU ĐOẠN MÃ ĐỒNG BỘ FIREBASE CHUẨN -->
+<script>
+  (function() {
+    const statusBox = document.createElement('div');
+    statusBox.style.cssText = 'position:fixed;bottom:8px;right:8px;background:rgba(0,0,0,0.8);color:#fff;padding:5px 10px;border-radius:12px;font-size:11px;z-index:99999;pointer-events:none;';
+    statusBox.innerText = '⏳ Đang tải Firebase...';
+    document.body.appendChild(statusBox);
+
+    function loadScript(fileName, callback) {
+      const s = document.createElement('script');
+      s.src = 'https://www.gstatic.' + 'com/firebasejs/10.13.2/' + fileName;
+      s.onload = callback;
+      s.onerror = () => { statusBox.innerText = '❌ Lỗi tải thư viện Firebase'; };
+      document.head.appendChild(s);
+    }
+
+    loadScript('firebase-app-compat.js', () => {
+      loadScript('firebase-database-compat.js', () => {
+        try {
+          const firebaseConfig = {
+            apiKey: "AIzaSyBKWbDm7-AdPI_c55S_RL6Q5T289z248d8",
+            authDomain: "phan-mem-quan-ly-nha-truong." + "firebaseapp.com",
+            databaseURL: "https://phan-mem-quan-ly-nha-truong-default-rtdb.asia-southeast1." + "firebasedatabase.app",
+            projectId: "phan-mem-quan-ly-nha-truong",
+            storageBucket: "phan-mem-quan-ly-nha-truong." + "firebasestorage.app",
+            messagingSenderId: "695058635644",
+            appId: "1:695058635644:web:a7dc57590c42b2c92722f9",
+            measurementId: "G-H1S8143Q97"
+          };
+
+          firebase.initializeApp(firebaseConfig);
+          const dbRef = firebase.database().ref('du_lieu_nha_truong');
+          let dangNhanDuLieu = false;
+
+          firebase.database().ref('.info/connected').on('value', (snap) => {
+            statusBox.innerText = snap.val() ? '🟢 Đã kết nối mây' : '🔴 Mất kết nối mây';
+          });
+
+          const luuGoc = localStorage.setItem;
+          localStorage.setItem = function(key, value) {
+            luuGoc.apply(this, arguments);
+            if (!dangNhanDuLieu) {
+              statusBox.innerText = '⬆️ Đang lưu lên mây...';
+              dbRef.child(btoa(encodeURIComponent(key))).set(value)
+                .then(() => { statusBox.innerText = '🟢 Đã đồng bộ mây'; })
+                .catch(err => { statusBox.innerText = '⚠️ Lỗi lưu: ' + err.message; });
+            }
+          };
+
+          const xoaGoc = localStorage.removeItem;
+          localStorage.removeItem = function(key) {
+            xoaGoc.apply(this, arguments);
+            if (!dangNhanDuLieu) {
+              dbRef.child(btoa(encodeURIComponent(key))).remove();
+            }
+          };
+
+          dbRef.on('value', (snapshot) => {
+            const cloudData = snapshot.val();
+            if (!cloudData) {
+              for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                dbRef.child(btoa(encodeURIComponent(k))).set(localStorage.getItem(k));
+              }
+              return;
+            }
+
+            let coThayDoi = false;
+            dangNhanDuLieu = true;
+            for (const encodedKey in cloudData) {
+              try {
+                const realKey = decodeURIComponent(atob(encodedKey));
+                const newVal = cloudData[encodedKey];
+                if (localStorage.getItem(realKey) !== newVal) {
+                  luuGoc.call(localStorage, realKey, newVal);
+                  coThayDoi = true;
+                }
+              } catch (e) {}
+            }
+            dangNhanDuLieu = false;
+
+            if (coThayDoi) {
+              statusBox.innerText = '⬇️ Có dữ liệu mới, đang tải lại...';
+              setTimeout(() => { location.reload(); }, 500);
+            }
+          }, (error) => {
+            statusBox.innerText = '⚠️ Lỗi quyền đọc/ghi: ' + error.message;
+          });
+        } catch (e) {
+          statusBox.innerText = '❌ Lỗi: ' + e.message;
+        }
+      });
+    });
+  })();
+</script>
+<!-- KẾT THÚC ĐOẠN MÃ ĐỒNG BỘ FIREBASE -->
 </body>
 </html>
