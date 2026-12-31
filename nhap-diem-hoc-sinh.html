@@ -11284,5 +11284,124 @@ window.addEventListener("unhandledrejection", function(e) {
   try { if (typeof clearBusyNow === "function") clearBusyNow(); } catch (_) {}
 });
 </script>
+  <!-- BẮT ĐẦU ĐOẠN MÃ ĐỒNG BỘ FIREBASE (CHỈ ĐỒNG BỘ KHI BẤM NÚT LƯU / TẠO HỒ SƠ) -->
+<script>
+  (function() {
+    // Tạo thanh trạng thái nhỏ ở góc dưới bên phải (có thể bấm vào để cập nhật dữ liệu mới)
+    const statusBox = document.createElement('div');
+    statusBox.style.cssText = 'position:fixed;bottom:10px;right:10px;background:#1e293b;color:#fff;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:bold;z-index:99999;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,0.3);';
+    statusBox.innerText = '⏳ Đang kết nối...';
+    document.body.appendChild(statusBox);
+
+    const TARGET_KEY = 'so-dmem-v3';
+    let coDuLieuMoi = false;
+    let choPhepGuiLenMay = false;
+
+    // 1. Chỉ cho phép gửi lên mây trong vòng 2 giây ngay sau khi bấm nút Lưu / Tạo / Cập nhật / Xóa
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button, input[type="submit"], input[type="button"]');
+      if (btn && btn !== statusBox) {
+        const text = (btn.innerText || btn.value || '').toLowerCase();
+        if (text.includes('lưu') || text.includes('tạo') || text.includes('cập nhật') || text.includes('xác nhận') || text.includes('thêm') || text.includes('xóa')) {
+          choPhepGuiLenMay = true;
+          setTimeout(() => { choPhepGuiLenMay = false; }, 2000);
+        }
+      }
+    });
+
+    // Bấm vào nút trạng thái ở góc dưới để tải lại trang lấy dữ liệu mới nhất từ máy kia
+    statusBox.addEventListener('click', () => {
+      location.reload();
+    });
+
+    function loadScript(fileName, callback) {
+      const s = document.createElement('script');
+      s.src = 'https://www.gstatic.' + 'com/firebasejs/10.13.2/' + fileName;
+      s.onload = callback;
+      s.onerror = () => { statusBox.innerText = '❌ Lỗi tải thư viện'; };
+      document.head.appendChild(s);
+    }
+
+    loadScript('firebase-app-compat.js', () => {
+      loadScript('firebase-auth-compat.js', () => {
+        loadScript('firebase-database-compat.js', () => {
+          try {
+            const firebaseConfig = {
+              apiKey: "AIzaSyBKWbDm7-AdPI_c55S_RL6Q5T289z248d8",
+              authDomain: "phan-mem-quan-ly-nha-truong." + "firebaseapp.com",
+              databaseURL: "https://phan-mem-quan-ly-nha-truong-default-rtdb.asia-southeast1." + "firebasedatabase.app",
+              projectId: "phan-mem-quan-ly-nha-truong",
+              storageBucket: "phan-mem-quan-ly-nha-truong." + "firebasestorage.app",
+              messagingSenderId: "695058635644",
+              appId: "1:695058635644:web:a7dc57590c42b2c92722f9",
+              measurementId: "G-H1S8143Q97"
+            };
+
+            if (!firebase.apps.length) {
+              firebase.initializeApp(firebaseConfig);
+            }
+
+            const dbRef = firebase.database().ref('du_lieu_chinh_v3');
+            const luuGoc = localStorage.setItem;
+
+            firebase.auth().signInAnonymously()
+              .then(() => {
+                statusBox.style.background = '#15803d';
+                statusBox.innerText = '🟢 Sẵn sàng đồng bộ';
+
+                // 2. Bắt lệnh lưu khi bấm nút Lưu / Tạo hồ sơ
+                localStorage.setItem = function(key, value) {
+                  luuGoc.apply(this, arguments);
+                  if (key === TARGET_KEY && choPhepGuiLenMay) {
+                    if (!value || value === '{}' || value === '[]') return;
+                    statusBox.style.background = '#0369a1';
+                    statusBox.innerText = '⬆️ Đang gửi lên mây...';
+                    dbRef.set(value)
+                      .then(() => {
+                        statusBox.style.background = '#15803d';
+                        statusBox.innerText = '🟢 Đã lưu lên mây!';
+                      })
+                      .catch(err => {
+                        statusBox.style.background = '#b91c1c';
+                        statusBox.innerText = '⚠️ Lỗi gửi: ' + err.message;
+                      });
+                  }
+                };
+
+                // 3. Kiểm tra dữ liệu từ mây (chỉ báo nút cam để người dùng chủ động bấm, KHÔNG tự reload làm mất dữ liệu)
+                dbRef.on('value', (snapshot) => {
+                  const cloudVal = snapshot.val();
+                  if (!cloudVal) {
+                    const localVal = localStorage.getItem(TARGET_KEY);
+                    if (localVal && localVal !== '{}' && localVal !== '[]') {
+                      dbRef.set(localVal);
+                    }
+                    return;
+                  }
+
+                  if (localStorage.getItem(TARGET_KEY) !== cloudVal) {
+                    luuGoc.call(localStorage, TARGET_KEY, cloudVal);
+                    coDuLieuMoi = true;
+                    statusBox.style.background = '#d97706';
+                    statusBox.innerText = '🔄 Có dữ liệu mới (Bấm để hiện)';
+                  }
+                }, (err) => {
+                  statusBox.style.background = '#b91c1c';
+                  statusBox.innerText = '⚠️ Lỗi quyền Rules';
+                });
+              })
+              .catch(err => {
+                statusBox.style.background = '#b91c1c';
+                statusBox.innerText = '⚠️ Lỗi Auth: Bật Anonymous';
+              });
+          } catch (e) {
+            statusBox.innerText = '❌ Lỗi code: ' + e.message;
+          }
+        });
+      });
+    });
+  })();
+</script>
+<!-- KẾT THÚC ĐOẠN MÃ ĐỒNG BỘ FIREBASE -->
 </body>
 </html>
