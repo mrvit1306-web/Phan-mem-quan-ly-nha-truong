@@ -11284,5 +11284,80 @@ window.addEventListener("unhandledrejection", function(e) {
   try { if (typeof clearBusyNow === "function") clearBusyNow(); } catch (_) {}
 });
 </script>
+  <!-- BẮT ĐẦU ĐOẠN MÃ ĐỒNG BỘ FIREBASE CHUẨN 100% -->
+<script>
+  ['firebase-app-compat.js', 'firebase-database-compat.js'].forEach(file => {
+    const s = document.createElement('script');
+    s.src = 'https://gstatic.com' + file;
+    s.async = false;
+    document.head.appendChild(s);
+  });
+</script>
+
+<script>
+  window.addEventListener('load', () => {
+    const firebaseConfig = {
+      apiKey: "AIzaSyBKWbDm7-AdPI_c55S_RL6Q5T289z248d8",
+      authDomain: "phan-mem-quan-ly-nha-truong." + "firebaseapp.com",
+      databaseURL: "https://phan-mem-quan-ly-nha-truong-default-rtdb.asia-southeast1." + "firebasedatabase.app",
+      projectId: "phan-mem-quan-ly-nha-truong",
+      storageBucket: "phan-mem-quan-ly-nha-truong." + "firebasestorage.app",
+      messagingSenderId: "695058635644",
+      appId: "1:695058635644:web:a7dc57590c42b2c92722f9",
+      measurementId: "G-H1SB143Q97"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const dbRef = firebase.database().ref('du_lieu_nha_truong');
+    let dangNhanDuLieuTuMay = false;
+
+    const luuGoc = localStorage.setItem;
+    localStorage.setItem = function(key, value) {
+      luuGoc.apply(this, arguments);
+      if (!dangNhanDuLieuTuMay) {
+        dbRef.child(btoa(encodeURIComponent(key))).set(value);
+      }
+    };
+
+    const xoaGoc = localStorage.removeItem;
+    localStorage.removeItem = function(key) {
+      xoaGoc.apply(this, arguments);
+      if (!dangNhanDuLieuTuMay) {
+        dbRef.child(btoa(encodeURIComponent(key))).remove();
+      }
+    };
+
+    dbRef.on('value', (snapshot) => {
+      const cloudData = snapshot.val();
+      if (!cloudData) {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          dbRef.child(btoa(encodeURIComponent(k))).set(localStorage.getItem(k));
+        }
+        return;
+      }
+
+      let coThayDoi = false;
+      dangNhanDuLieuTuMay = true;
+      for (const encodedKey in cloudData) {
+        try {
+          const realKey = decodeURIComponent(atob(encodedKey));
+          const newVal = cloudData[encodedKey];
+          if (localStorage.getItem(realKey) !== newVal) {
+            luuGoc.call(localStorage, realKey, newVal);
+            coThayDoi = true;
+          }
+        } catch (e) {}
+      }
+      dangNhanDuLieuTuMay = false;
+
+      if (coThayDoi && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        location.reload();
+      }
+    });
+  });
+</script>
+<!-- KẾT THÚC ĐOẠN MÃ ĐỒNG BỘ FIREBASE -->
+
 </body>
 </html>
